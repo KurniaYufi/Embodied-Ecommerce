@@ -16,7 +16,11 @@ export type NavItem = { label: string; href: string };
 export default async function SiteHeader() {
   const [session, categories] = await Promise.all([
     auth(),
-    prisma.category.findMany({ orderBy: { name: "asc" }, select: { name: true, slug: true } }),
+    prisma.category.findMany({
+      where: { products: { some: {} } },
+      orderBy: { name: "asc" },
+      select: { name: true, slug: true },
+    }),
   ]);
 
   const navLinks: NavItem[] = [

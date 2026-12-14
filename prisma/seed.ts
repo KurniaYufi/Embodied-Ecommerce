@@ -40,121 +40,69 @@ async function main() {
     await prisma.category.upsert({ where: { slug: c.slug }, update: { name: c.name }, create: c });
   }
   const women = await prisma.category.findUniqueOrThrow({ where: { slug: "women" } });
-  const men = await prisma.category.findUniqueOrThrow({ where: { slug: "men" } });
 
   // Sizes
   const sizeDefs = [
-    { label: "XS", sortOrder: 1 },
-    { label: "S", sortOrder: 2 },
-    { label: "M", sortOrder: 3 },
-    { label: "L", sortOrder: 4 },
-    { label: "XL", sortOrder: 5 },
+    { label: "S-M", sortOrder: 1 },
+    { label: "M-L", sortOrder: 2 },
   ];
   for (const s of sizeDefs) {
     await prisma.size.upsert({ where: { label: s.label }, update: { sortOrder: s.sortOrder }, create: s });
   }
-  const allSizes = await prisma.size.findMany();
-  const sizeIdByLabel = (label: string) => allSizes.find((s) => s.label === label)!.id;
+  const allSizes = await prisma.size.findMany({ where: { label: { in: sizeDefs.map((s) => s.label) } } });
 
-  // Products
+  // Products — photography ships in public/images/products/<slug>/NN.jpg (01 is the cover).
   const products = [
     {
-      categoryId: women.id,
-      slug: "boxy-knit-cardigan",
-      name: "Boxy Knit Cardigan",
+      slug: "the-eden-set",
+      name: "The Eden Set",
       description:
-        "A black knit cardigan with a V-neck button front, dropped shoulders and a boxy body that sits at the hip. Easy to layer over a tee, as shown here with charcoal wide-leg trousers.",
-      price: 1249000,
-      gradient: "from-neutral-300 to-neutral-400",
-      isBestseller: true,
-      isNew: false,
-      stock: 8,
-      sizes: ["S", "M", "L", "XL"],
+        "A two-piece in soft champagne: a camisole with floral embroidered lace cups, thin straps and a tie front, paired with an asymmetric midi skirt layered with a sheer overlay at the hip. Wear it together, or style each piece on its own.",
+      price: 750000,
+      photos: 6,
+      sizeChart: undefined,
     },
     {
-      categoryId: men.id,
-      slug: "oversized-utility-shirt",
-      name: "Oversized Utility Shirt",
+      slug: "monroe-pants",
+      name: "Monroe Pants",
       description:
-        "A short-sleeve overshirt in washed navy with twin chest pockets and a loose, boxy fit. Wear it open over a white tee or buttoned up on its own.",
-      price: 349000,
-      gradient: "from-sky-100 to-neutral-300",
-      isBestseller: false,
-      isNew: true,
-      stock: 25,
-      sizes: ["S", "M", "L", "XL"],
+        "Ivory wide-leg trousers with a fluid, satin-like drape, finished with a deep scalloped black lace hem. They sit at the waist and fall straight to the floor — made to pair with the Fleur Lace Top.",
+      price: 500000,
+      photos: 4,
+      sizeChart: undefined,
     },
     {
-      categoryId: men.id,
-      slug: "wide-leg-washed-jeans",
-      name: "Wide-Leg Washed Jeans",
+      slug: "fleur-lace-top",
+      name: "Fleur Lace Top",
       description:
-        "Light-wash denim with a wide, straight leg that falls loosely over the shoe and sits relaxed at the waist. Styled with a navy zip hoodie for an easy everyday look.",
-      price: 449000,
-      gradient: "from-stone-200 to-stone-400",
-      isBestseller: false,
-      isNew: false,
-      stock: 18,
-      sizes: ["S", "M", "L", "XL"],
-    },
-    {
-      categoryId: women.id,
-      slug: "striped-oversized-shirt",
-      name: "Striped Oversized Shirt",
-      description:
-        "A pale blue pinstripe shirt with a point collar, chest pocket and a long, relaxed body. Pairs naturally with washed black wide-leg jeans, as shown.",
-      price: 529000,
-      gradient: "from-neutral-200 to-neutral-400",
-      isBestseller: false,
-      isNew: true,
-      stock: 14,
-      sizes: ["XS", "S", "M", "L"],
-    },
-    {
-      categoryId: men.id,
-      slug: "cosmic-check-shirt",
-      name: "Cosmic Check Shirt",
-      description:
-        "A short-sleeve camp-collar shirt in a sage and navy check, scattered with hand-drawn stars and planet names. Boxy through the body, with a single chest pocket.",
-      price: 229000,
-      gradient: "from-neutral-300 to-neutral-500",
-      isBestseller: false,
-      isNew: false,
-      stock: 40,
-      sizes: ["S", "M", "L", "XL"],
-    },
-    {
-      categoryId: women.id,
-      slug: "half-zip-hooded-pullover",
-      name: "Half-Zip Hooded Pullover",
-      description:
-        "An olive half-zip pullover with a hood, dropped shoulders and a roomy fit. Shown layered over a white tee with brown wide-leg trousers.",
-      price: 389000,
-      gradient: "from-emerald-900/30 to-neutral-400",
-      isBestseller: false,
-      isNew: true,
-      stock: 20,
-      sizes: ["S", "M", "L"],
+        "A fitted black top with a sheer floral lace yoke that frames the neckline and falls into soft cap sleeves. Gently ruched at the centre front and cut to skim the body — wear it with the Monroe Pants for evening, or with denim by day.",
+      price: 350000,
+      photos: 4,
+      sizeChart: [
+        { size: "S-M", bust: 38, waist: 26, length: 56 },
+        { size: "M-L", bust: 40, waist: 28, length: 57 },
+      ],
     },
   ];
 
-  for (const p of products) {
-    const { sizes, ...data } = p;
-    // Product photography shipped in public/images/products, named by slug.
-    // Only fills an empty image so a photo uploaded from the admin panel is never overwritten.
-    const placeholderImage = `/images/products/${p.slug}.jpg`;
-    let product = await prisma.product.upsert({
+  for (const { photos, sizeChart, ...p } of products) {
+    const dir = `/images/products/${p.slug}`;
+    const data = {
+      ...p,
+      categoryId: women.id,
+      gradient: "from-stone-200 to-stone-400",
+      isNew: true,
+      images: Array.from({ length: photos - 1 }, (_, i) => `${dir}/${String(i + 2).padStart(2, "0")}.jpg`),
+      ...(sizeChart ? { sizeChart } : {}),
+    };
+    // Stock and the cover photo are only set on create, so admin edits survive a re-seed.
+    const product = await prisma.product.upsert({
       where: { slug: p.slug },
       update: data,
-      create: { ...data, image: placeholderImage },
+      create: { ...data, stock: 10, image: `${dir}/01.jpg` },
     });
-    if (!product.image) {
-      product = await prisma.product.update({ where: { id: product.id }, data: { image: placeholderImage } });
-    }
     await prisma.productSize.deleteMany({ where: { productId: product.id } });
-    await prisma.productSize.createMany({
-      data: sizes.map((label) => ({ productId: product.id, sizeId: sizeIdByLabel(label) })),
-    });
+    await prisma.productSize.createMany({ data: allSizes.map((s) => ({ productId: product.id, sizeId: s.id })) });
   }
 
   // Payment methods

@@ -1,4 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { parseSizeChart } from "@/lib/sizeChart";
+import SizeChartTable from "@/components/SizeChartTable";
 
 export const metadata: Metadata = { title: "Help" };
 
@@ -9,7 +14,16 @@ const SECTIONS = [
   { id: "contact", label: "Contact" },
 ];
 
-export default function HelpPage() {
+export default async function HelpPage() {
+  const products = await prisma.product.findMany({
+    where: { sizeChart: { not: Prisma.DbNull } },
+    orderBy: { name: "asc" },
+    select: { slug: true, name: true, sizeChart: true },
+  });
+  const charts = products
+    .map((p) => ({ slug: p.slug, name: p.name, rows: parseSizeChart(p.sizeChart) }))
+    .filter((p) => p.rows.length > 0);
+
   return (
     <div className="container-page py-10 lg:py-14">
       <p className="eyebrow">Customer care</p>
@@ -37,41 +51,21 @@ export default function HelpPage() {
               Sizing Guide
             </h2>
             <p className="mt-4 text-[15px] leading-relaxed text-ink-soft">
-              Our pieces are cut with a relaxed, oversized silhouette. If you&apos;re between sizes, we recommend sizing up for a fuller drape.
+              Each piece comes in two sizes, S-M and M-L. Measurements below are taken with the garment laid flat. If you&apos;re
+              between sizes, we recommend sizing up — or message us and we&apos;ll help you choose.
             </p>
-            <div className="mt-6 overflow-x-auto border border-line">
-              <table className="w-full min-w-[28rem] text-left text-sm">
-                <caption className="sr-only">Body measurements per size, in centimetres</caption>
-                <thead className="bg-sunken">
-                  <tr className="text-[11px] tracking-[0.14em] text-muted uppercase">
-                    <th scope="col" className="px-4 py-3 font-medium">Size</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Chest (cm)</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Waist (cm)</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Length (cm)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {[
-                    ["XS", "84–88", "64–68", "62"],
-                    ["S", "89–93", "69–73", "64"],
-                    ["M", "94–98", "74–78", "66"],
-                    ["L", "99–104", "79–84", "68"],
-                    ["XL", "105–110", "85–90", "70"],
-                  ].map((row) => (
-                    <tr key={row[0]}>
-                      <th scope="row" className="px-4 py-3 font-medium text-ink">
-                        {row[0]}
-                      </th>
-                      {row.slice(1).map((cell, i) => (
-                        <td key={i} className="px-4 py-3 text-ink-soft tabular-nums">
-                          {cell}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {charts.map((p) => (
+              <div key={p.slug} className="mt-8">
+                <h3 className="text-[13px] font-medium tracking-[0.14em] text-ink uppercase">
+                  <Link href={`/product/${p.slug}`} className="hover:underline">
+                    {p.name}
+                  </Link>
+                </h3>
+                <div className="mt-3">
+                  <SizeChartTable rows={p.rows} caption={`${p.name} measurements in centimetres`} />
+                </div>
+              </div>
+            ))}
           </section>
 
           <section id="shipping" aria-labelledby="shipping-heading">

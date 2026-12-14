@@ -9,6 +9,8 @@ import StarRating from "@/components/StarRating";
 import ProductDetailClient from "@/components/ProductDetailClient";
 import ShopProductCard from "@/components/ShopProductCard";
 import SectionHeading from "@/components/SectionHeading";
+import SizeChartTable from "@/components/SizeChartTable";
+import { parseSizeChart } from "@/lib/sizeChart";
 
 const getProduct = cache((slug: string) =>
   prisma.product.findUnique({
@@ -53,6 +55,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const { averageRating, reviewsCount } = toProductCard(product);
   const soldOut = product.stock <= 0;
   const related = relatedRaw.map(toProductCard);
+  const gallery = [product.image, ...product.images].filter((src): src is string => Boolean(src));
+  const sizeChart = parseSizeChart(product.sizeChart);
 
   return (
     <>
@@ -90,13 +94,36 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
       <div className="container-page grid grid-cols-1 gap-10 pt-6 lg:grid-cols-12 lg:gap-16 lg:pt-8">
         <div className="lg:col-span-7">
-          <div className="relative aspect-[4/5] overflow-hidden bg-sunken lg:sticky lg:top-28">
+          <div className="relative">
             {(badge || soldOut) && (
               <span className={`badge absolute top-4 left-4 z-10 ${soldOut ? "bg-ink text-paper" : "bg-paper text-ink"}`}>
                 {soldOut ? "Sold out" : badge}
               </span>
             )}
-            <ProductImage image={product.image} gradient={product.gradient} alt={product.name} priority />
+            {gallery.length > 1 ? (
+              <ul
+                aria-label={`${product.name} photos`}
+                className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-2 lg:gap-3 lg:overflow-visible lg:px-0"
+              >
+                {gallery.map((src, i) => (
+                  <li
+                    key={src}
+                    className={`aspect-[3/4] w-[85%] shrink-0 snap-center overflow-hidden bg-sunken sm:w-[70%] lg:w-auto ${i === 0 ? "lg:col-span-2" : ""}`}
+                  >
+                    <ProductImage
+                      image={src}
+                      gradient={product.gradient}
+                      alt={i === 0 ? product.name : `${product.name}, photo ${i + 1}`}
+                      priority={i === 0}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="aspect-[3/4] overflow-hidden bg-sunken lg:sticky lg:top-28">
+                <ProductImage image={product.image} gradient={product.gradient} alt={product.name} priority />
+              </div>
+            )}
           </div>
         </div>
 
@@ -120,6 +147,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             sizes={sizeOptions}
             stock={product.stock}
             lowStockThreshold={LOW_STOCK}
+            sizeChart={
+              sizeChart.length > 0 ? <SizeChartTable rows={sizeChart} caption={`${product.name} measurements`} /> : undefined
+            }
           />
         </div>
       </div>

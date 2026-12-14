@@ -71,7 +71,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
 
   const [total, categories] = await Promise.all([
     prisma.product.count({ where }),
-    prisma.category.findMany({ orderBy: { name: "asc" } }),
+    prisma.category.findMany({ where: { products: { some: {} } }, orderBy: { name: "asc" } }),
   ]);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(requestedPage, totalPages);

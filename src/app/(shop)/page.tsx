@@ -26,24 +26,30 @@ export default async function HomePage() {
   const featured = featuredRaw ?? (await prisma.product.findFirst({ orderBy: { id: "asc" } }));
   const latest = latestRaw.map(toProductCard);
   const lookbook = lookbookRaw.map(toProductCard);
-  // Spread the photography so the same product doesn't repeat across hero, tiles and studio notes.
+  // Prefer a category cover that is not already the hero's featured product.
   const shopCategories = categories
     .filter((c) => c._count.products > 0)
     .map((c) => ({ ...c, cover: c.products.find((p) => p.id !== featured?.id) ?? c.products[0] }));
-  const usedIds = new Set([featured?.id, ...shopCategories.map((c) => c.cover?.id), ...lookbook.map((p) => p.id)]);
-  const studioImage = latest.find((p) => p.image && !usedIds.has(p.id))?.image ?? lookbook[0]?.image ?? null;
 
   return (
     <>
       {/* Hero */}
       <section className="relative isolate -mt-[calc(4rem+1px)] overflow-hidden bg-neutral-950 text-white lg:-mt-[calc(4.5rem+1px)]">
         <Image
-          src="/images/hero.jpg"
+          src="/images/hero-mobile.jpg"
           alt=""
           fill
           priority
           sizes="100vw"
-          className="-z-20 object-cover object-[68%_center]"
+          className="-z-20 object-cover object-center lg:hidden"
+        />
+        <Image
+          src="/images/hero-desktop.jpg"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="-z-20 hidden object-cover object-center lg:block"
         />
         <div
           aria-hidden
@@ -98,7 +104,7 @@ export default async function HomePage() {
       />
 
       {/* Shop by category */}
-      {shopCategories.length > 0 && (
+      {shopCategories.length > 1 && (
         <section aria-labelledby="categories-heading" className="container-page pt-20 lg:pt-28">
           <SectionHeading id="categories-heading" eyebrow="Explore" title="Shop by Category" />
           <div className={`mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 ${shopCategories.length >= 3 ? "lg:grid-cols-3" : ""}`}>
@@ -150,7 +156,7 @@ export default async function HomePage() {
         <div className="grid grid-cols-1 items-center gap-10 border-y border-line py-14 lg:grid-cols-12 lg:gap-16 lg:py-20">
           <div className="lg:col-span-5">
             <div className="aspect-[4/5] max-w-md overflow-hidden bg-gradient-to-br from-stone-200 to-stone-400">
-              <ProductImage image={studioImage} gradient="from-stone-200 to-stone-400" alt="" decorative />
+              <ProductImage image="/images/about.jpg" gradient="from-stone-200 to-stone-400" alt="" decorative />
             </div>
           </div>
           <div className="lg:col-span-6 lg:col-start-7">

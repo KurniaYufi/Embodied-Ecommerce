@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeftIcon } from "./Icons";
 import BrandMark from "./BrandMark";
@@ -14,7 +15,8 @@ export default function AuthShell({
   return (
     <div className="grid min-h-screen grid-cols-1 bg-paper lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-neutral-950 text-white lg:block">
-        <div className="absolute inset-0 bg-gradient-to-br from-neutral-800 via-neutral-900 to-black" />
+        <Image src="/images/auth-panel.jpg" alt="" fill priority sizes="50vw" className="object-cover object-top" />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/45" />
         <div className="relative flex h-full flex-col justify-between p-12">
           <Link href="/" aria-label="Embodied — home">
             <BrandMark className="h-6" />

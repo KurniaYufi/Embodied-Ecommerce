@@ -23,6 +23,8 @@ type Props = {
   sizes: SizeOption[];
   stock: number;
   lowStockThreshold: number;
+  /** Rendered size chart for this product, if it has one. */
+  sizeChart?: React.ReactNode;
 };
 
 export default function ProductDetailClient({
@@ -36,6 +38,7 @@ export default function ProductDetailClient({
   sizes,
   stock,
   lowStockThreshold,
+  sizeChart,
 }: Props) {
   const { addToCart, items } = useCart();
   const { show } = useToast();
@@ -161,10 +164,16 @@ export default function ProductDetailClient({
           <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink-soft">{description}</p>
         </Accordion>
         <Accordion title="Size & Fit">
+          {sizeChart && (
+            <div className="mb-4">
+              {sizeChart}
+              <p className="mt-2 text-[13px] text-muted">Garment measurements, taken flat.</p>
+            </div>
+          )}
           <p className="text-[15px] leading-relaxed text-ink-soft">
-            Our pieces are cut with a relaxed, oversized silhouette. If you&apos;re between sizes, we recommend sizing up for a fuller drape.{" "}
+            Each piece comes in two sizes, S-M and M-L. If you&apos;re between sizes, we recommend sizing up.{" "}
             <Link href="/help#sizing" className="link text-ink">
-              See the full size guide
+              See the size guide
             </Link>
             .
           </p>
