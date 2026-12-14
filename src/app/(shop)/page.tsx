@@ -53,14 +53,14 @@ export default async function HomePage() {
         <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-black/55 to-transparent" />
         <div className="container-page flex min-h-[min(92svh,56rem)] flex-col justify-end pt-48 pb-14 lg:justify-center lg:pt-36 lg:pb-24">
           <div className="animate-fade-up max-w-xl">
-            <p className="text-[11px] font-medium tracking-[0.3em] text-white/70 uppercase">Clothing · Indonesia · Est. 2024</p>
+            <p className="text-[11px] font-medium tracking-[0.3em] text-white/70 uppercase">Womenswear · Indonesia · Est. 2024</p>
             <h1 className="mt-6 font-serif text-[clamp(3.25rem,9vw,7.5rem)] leading-[0.92] font-medium tracking-tight">
-              Wear what
+              Feel like
               <br />
-              <span className="italic">you are.</span>
+              <span className="italic">yourself.</span>
             </h1>
             <p className="mt-7 max-w-md text-[15px] leading-relaxed text-white/75">
-              Pieces cut to move, not to restrict — made slowly, in limited quantities, for the way you actually live.
+              Modern, feminine, and quietly elegant — pieces designed to move with you, from day to night.
             </p>
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
               <Link href="/collection" className="btn btn-on-dark">
@@ -94,7 +94,7 @@ export default async function HomePage() {
       </section>
 
       <Marquee
-        items={["wear what you are", "dressed in intention", "the body, the cloth, the self", "quietly worn, deeply felt", "new arrival"]}
+        items={["modern · feminine · quietly elegant", "made to move with you", "day to night", "feels like yourself", "new arrival"]}
       />
 
       {/* Shop by category */}
@@ -154,16 +154,16 @@ export default async function HomePage() {
             </div>
           </div>
           <div className="lg:col-span-6 lg:col-start-7">
-            <p className="eyebrow">Studio Notes</p>
+            <p className="eyebrow">About Us</p>
             <h2 id="studio-heading" className="display mt-4 text-4xl leading-tight sm:text-5xl">
-              Clothing that becomes a <span className="italic">second skin.</span>
+              Modern, feminine, and <span className="italic">quietly elegant</span> — that&apos;s who we are.
             </h2>
             <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-ink-soft">
-              We work with natural fibres — linen, cotton, tencel — that breathe with the body and soften with wear.
-              Every piece is cut to move, not to restrict.
+              Every piece is designed to move with you, from day to night. We work with natural fibres — linen,
+              cotton, tencel — that breathe with the body and soften with wear.
             </p>
             <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-ink-soft">
-              Embodied was born from a desire to dress with intention. Slow production, limited quantities,
+              We make womenswear for the woman who feels like herself. Slow production, limited quantities,
               thoughtful design. Nothing more.
             </p>
             <p className="mt-6 font-serif text-lg text-muted italic">— Embodied Studio, Jakarta</p>

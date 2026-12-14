@@ -11,9 +11,10 @@ export default function SiteFooter() {
           <Link href="/" className="font-serif text-3xl font-semibold tracking-[0.32em] uppercase">
             Embodied
           </Link>
-          <p className="mt-4 font-serif text-xl text-neutral-300 italic">Wear what you are.</p>
+          <p className="mt-4 font-serif text-xl text-neutral-300 italic">Feel like yourself.</p>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-neutral-400">
-            Clothing in natural fibres — linen, cotton, tencel — cut to move and made in small batches in Jakarta.
+            Modern, feminine womenswear in natural fibres — linen, cotton, tencel — designed to move with you, from
+            day to night, made in small batches in Jakarta.
           </p>
         </div>
 

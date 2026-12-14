@@ -22,8 +22,9 @@ const cormorantGaramond = Cormorant_Garamond({
 const appName = process.env.NEXT_PUBLIC_APP_NAME ?? "Embodied";
 
 export const metadata: Metadata = {
-  title: { default: `${appName} — Wear What You Are`, template: `%s · ${appName}` },
-  description: "Embodied — Wear What You Are. Clothing in natural fibres, made in small batches in Indonesia.",
+  title: { default: `${appName} — Feel Like Yourself`, template: `%s · ${appName}` },
+  description:
+    "Embodied — modern, feminine, and quietly elegant womenswear designed to move with you, from day to night. Made in small batches in Indonesia.",
 };
 
 export const viewport: Viewport = {

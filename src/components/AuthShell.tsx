@@ -21,15 +21,15 @@ export default function AuthShell({
           </Link>
           <div>
             <p className="font-serif text-6xl leading-[0.95] font-medium">
-              Wear what
+              Feel like
               <br />
-              <span className="italic">you are.</span>
+              <span className="italic">yourself.</span>
             </p>
             <p className="mt-6 max-w-sm text-sm leading-relaxed text-white/60">
-              Natural fibres, cut to move. Made slowly in small batches in Jakarta.
+              Modern, feminine, and quietly elegant womenswear — made slowly in small batches in Jakarta.
             </p>
           </div>
-          <p className="text-xs text-white/40">Clothing · Indonesia · Est. 2024</p>
+          <p className="text-xs text-white/40">Womenswear · Indonesia · Est. 2024</p>
         </div>
       </div>
 
