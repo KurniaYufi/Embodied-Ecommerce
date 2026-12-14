@@ -9,6 +9,7 @@ import CartTrigger from "./CartTrigger";
 import NavLinks from "./NavLinks";
 import HeaderShell from "./HeaderShell";
 import AnnouncementBar from "./AnnouncementBar";
+import BrandMark from "./BrandMark";
 
 export type NavItem = { label: string; href: string };
 
@@ -50,10 +51,7 @@ export default async function SiteHeader() {
             aria-label="Embodied — home"
             className="absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0"
           >
-            <span
-              className="block h-5 w-auto bg-current [mask-image:url(/logo-wordmark-mask.png)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain] lg:h-6 [-webkit-mask-image:url(/logo-wordmark-mask.png)] [-webkit-mask-position:center] [-webkit-mask-repeat:no-repeat] [-webkit-mask-size:contain]"
-              style={{ aspectRatio: "640 / 105" }}
-            />
+            <BrandMark />
           </Link>
 
           <NavLinks links={navLinks} />
