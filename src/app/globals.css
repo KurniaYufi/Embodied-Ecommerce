@@ -6,16 +6,17 @@
  * Design tokens. Storefront components use the semantic names (paper, ink,
  * muted, line…) so the Appearance setting can swap the whole palette.
  * ------------------------------------------------------------------------- */
+/* Brand palette: White #ffffff · Pearl #fafbf5 · Khaki #dfdacf · Taupe #a3958c · Cacao #4d403a · Leather #262626 */
 :root {
-  --paper: #f5f3ef;
-  --surface: #fbfaf8;
-  --sunken: #ebe8e2;
-  --ink: #1a1917;
-  --ink-soft: #3d3a35;
-  --muted: #66625b;
-  --subtle: #8c877f;
-  --line: #e1ddd5;
-  --line-strong: #c8c2b8;
+  --paper: #fafbf5;
+  --surface: #ffffff;
+  --sunken: #efece4;
+  --ink: #262626;
+  --ink-soft: #4d403a;
+  --muted: #6b5f58;
+  --subtle: #8a7d75;
+  --line: #dfdacf;
+  --line-strong: #c4bbb0;
   --danger: #b42318;
   --danger-soft: #fbeae8;
   --success: #2c6a3a;
@@ -28,15 +29,15 @@
 }
 
 .dark {
-  --paper: #131211;
-  --surface: #1c1b19;
-  --sunken: #262421;
-  --ink: #f3f0ea;
-  --ink-soft: #d9d4cb;
-  --muted: #aaa49a;
-  --subtle: #8a847a;
-  --line: #2e2c28;
-  --line-strong: #4a463f;
+  --paper: #1e1d1c;
+  --surface: #262626;
+  --sunken: #312b28;
+  --ink: #fafbf5;
+  --ink-soft: #dfdacf;
+  --muted: #a3958c;
+  --subtle: #85786f;
+  --line: #3a3431;
+  --line-strong: #5a4d47;
   --danger: #f2877c;
   --danger-soft: #3a1d1a;
   --success: #8fcf9c;
@@ -53,7 +54,25 @@
   --font-serif: var(--font-cormorant-garamond), ui-serif, Georgia, Cambria, "Times New Roman", serif;
   --font-marquee: var(--font-cormorant-garamond), ui-serif, Georgia, Cambria, serif;
 
-  --color-cream: #f5f3ef;
+  --color-cream: #fafbf5;
+  --color-pearl: #fafbf5;
+  --color-khaki: #dfdacf;
+  --color-taupe: #a3958c;
+  --color-cacao: #4d403a;
+  --color-leather: #262626;
+
+  /* Warm neutral scale built from the brand palette, so hard-coded neutral-* utilities follow it too. */
+  --color-neutral-50: #fafbf5;
+  --color-neutral-100: #f2f0e9;
+  --color-neutral-200: #dfdacf;
+  --color-neutral-300: #c4bbb0;
+  --color-neutral-400: #a3958c;
+  --color-neutral-500: #85786f;
+  --color-neutral-600: #675b54;
+  --color-neutral-700: #4d403a;
+  --color-neutral-800: #352e2b;
+  --color-neutral-900: #262626;
+  --color-neutral-950: #1a1918;
 
   --color-accent: var(--color-neutral-800);
   --color-accent-content: var(--color-neutral-800);
