@@ -16,8 +16,8 @@ const HERO_SLIDES: HeroSlide[] = [
 ];
 
 const LOOKBOOK = [
-  { image: "/images/lookbook-1.jpg", caption: "Slow mornings · The Eden Set" },
-  { image: "/images/lookbook-2.jpg", caption: "Day to night · Fleur Lace Top" },
+  { image: "/images/lookbook-3.jpg", caption: "Day to night · Fleur Lace Top" },
+  { image: "/images/lookbook-4.jpg", caption: "Slow mornings · The Eden Set" },
 ];
 
 export default async function HomePage() {
@@ -135,32 +135,6 @@ export default async function HomePage() {
           </div>
         </section>
       )}
-
-      {/* About us */}
-      <section id="studio" aria-labelledby="studio-heading" className="container-page scroll-mt-24 pt-20 lg:pt-28">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-16">
-          <div className="lg:col-span-5">
-            <div className="aspect-[4/5] max-w-md overflow-hidden bg-sunken">
-              <ProductImage image="/images/about.jpg" alt="" decorative />
-            </div>
-          </div>
-          <div className="lg:col-span-6 lg:col-start-7">
-            <p className="eyebrow">About Us</p>
-            <h2 id="studio-heading" className="display mt-4 text-4xl leading-tight sm:text-5xl">
-              Modern, feminine, and <span className="italic">quietly elegant</span>, that&apos;s who we are.
-            </h2>
-            <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-ink-soft">
-              Every piece is designed to move with you, from day to night.
-            </p>
-            <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-ink-soft">
-              We make womenswear for the woman who feels like herself.
-            </p>
-            <Link href="/collection" className="btn btn-secondary mt-8">
-              Discover the Collection
-            </Link>
-          </div>
-        </div>
-      </section>
 
       {/* Lookbook — editorial images with captions */}
       <section id="lookbook" aria-labelledby="lookbook-heading" className="container-page scroll-mt-24 pt-20 lg:pt-28">

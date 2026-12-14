@@ -28,7 +28,7 @@ export default async function SiteHeader() {
     ...categories.map((c) => ({ label: c.name, href: `/collection?category=${c.slug}` })),
     { label: "New In", href: "/collection?category=new" },
     { label: "Lookbook", href: "/#lookbook" },
-    { label: "About Us", href: "/#studio" },
+    { label: "About Us", href: "/about" },
   ];
 
   const user = session?.user

@@ -35,7 +35,7 @@ export default function SiteFooter() {
           <FooterLinks
             title="Studio"
             links={[
-              { label: "About Us", href: "/#studio" },
+              { label: "About Us", href: "/about" },
               { label: "Lookbook", href: "/#lookbook" },
             ]}
           />
