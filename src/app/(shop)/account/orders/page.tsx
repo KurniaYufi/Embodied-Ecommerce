@@ -30,7 +30,7 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
   });
 
   return (
-    <div className="container-page max-w-4xl py-10 lg:py-14">
+    <div className="container-wide py-10 lg:py-14">
       <p className="eyebrow">Account</p>
       <h1 className="display mt-3 text-5xl">My Orders</h1>
 

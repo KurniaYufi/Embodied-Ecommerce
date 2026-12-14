@@ -157,8 +157,6 @@ export default function ProductDetailClient({
         <WishlistButton productId={productId} productName={name} variant="inline" />
       </div>
 
-      <p className="mt-4 text-[13px] text-muted">Handmade in small batches — please allow 3–5 business days for dispatch.</p>
-
       <div className="mt-10 divide-y divide-line border-y border-line">
         <Accordion title="Description" defaultOpen>
           <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink-soft">{description}</p>

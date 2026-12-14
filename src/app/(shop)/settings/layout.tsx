@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="container-page max-w-5xl py-10 lg:py-14">
+    <div className="container-wide py-10 lg:py-14">
       <p className="eyebrow">Account</p>
       <h1 className="display mt-3 text-5xl">Settings</h1>
       <p className="mt-2 text-sm text-muted">Manage your profile and account settings.</p>
