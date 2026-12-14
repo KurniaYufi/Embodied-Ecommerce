@@ -7,10 +7,9 @@ export const metadata: Metadata = {
 };
 
 const PHOTOS = [
-  { src: "/images/about/01.jpg", alt: "Two women reading on a bed, one in The Eden Set and one in the Fleur Lace Top" },
-  { src: "/images/about/02.jpg", alt: "Two women in Embodied pieces standing by a pale green door" },
-  { src: "/images/about/03.jpg", alt: "One woman seated in an armchair and another leaning on a console table, both in Embodied pieces" },
-  { src: "/images/about/04.jpg", alt: "Close-up of the lace shoulder on the Fleur Lace Top" },
+  { src: "/images/about/left.jpg", alt: "Woman wearing The Eden Set beside a brass wall lamp" },
+  { src: "/images/about/center.jpg", alt: "Two women by a bed, one in The Eden Set and one in the Fleur Lace Top" },
+  { src: "/images/about/right.jpg", alt: "Close-up of the lace shoulder on the Fleur Lace Top" },
 ];
 
 export default function AboutPage() {
@@ -51,10 +50,10 @@ export default function AboutPage() {
         </p>
       </div>
 
-      <ul className="grid grid-cols-2 gap-1 lg:grid-cols-4" aria-label="Embodied photos">
+      <ul className="grid grid-cols-1 gap-1 sm:grid-cols-3" aria-label="Embodied photos">
         {PHOTOS.map((photo) => (
           <li key={photo.src} className="relative aspect-[2/3] overflow-hidden bg-sunken">
-            <Image src={photo.src} alt={photo.alt} fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
+            <Image src={photo.src} alt={photo.alt} fill sizes="(min-width: 640px) 34vw, 100vw" className="object-cover" />
           </li>
         ))}
       </ul>
