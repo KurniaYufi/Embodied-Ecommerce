@@ -178,7 +178,7 @@ export function useCart() {
 /** Problems a cart line has against its last known stock/sizes. */
 export function lineIssue(item: CartItem): string | null {
   if (item.stock === undefined) return null;
-  if (item.stock <= 0) return "Sold out — please remove this item.";
-  if (item.qty > item.stock) return `Only ${item.stock} left — please lower the quantity.`;
+  if (item.stock <= 0) return "Sold out. Please remove this item.";
+  if (item.qty > item.stock) return `Only ${item.stock} left. Please lower the quantity.`;
   return null;
 }

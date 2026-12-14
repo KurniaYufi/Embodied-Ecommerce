@@ -18,7 +18,7 @@ export default function AuthShell({
         <Image src="/images/auth-panel.jpg" alt="" fill priority sizes="50vw" className="object-cover object-top" />
         <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/45" />
         <div className="relative flex h-full flex-col justify-between p-12">
-          <Link href="/" aria-label="Embodied — home">
+          <Link href="/" aria-label="Embodied home">
             <BrandMark className="h-6" />
           </Link>
           <div>
@@ -28,7 +28,7 @@ export default function AuthShell({
               <span className="italic">yourself.</span>
             </p>
             <p className="mt-6 max-w-sm text-sm leading-relaxed text-white/60">
-              Modern, feminine, and quietly elegant womenswear — designed to move with you, from day to night.
+              Modern, feminine, and quietly elegant womenswear, designed to move with you, from day to night.
             </p>
           </div>
         </div>
@@ -40,7 +40,7 @@ export default function AuthShell({
             <ChevronLeftIcon className="h-4 w-4" />
             Back to shop
           </Link>
-          <Link href="/" aria-label="Embodied — home" className="lg:hidden">
+          <Link href="/" aria-label="Embodied home" className="lg:hidden">
             <BrandMark className="h-5" />
           </Link>
         </div>

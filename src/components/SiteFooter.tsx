@@ -9,12 +9,12 @@ export default function SiteFooter() {
     <footer id="about" className="mt-24 border-t border-line bg-surface text-ink">
       <div className="container-page grid grid-cols-2 gap-x-8 gap-y-12 py-16 md:grid-cols-4 lg:grid-cols-12 lg:py-20">
         <div className="col-span-2 md:col-span-4 lg:col-span-3">
-          <Link href="/" aria-label="Embodied — home" className="inline-block">
+          <Link href="/" aria-label="Embodied home" className="inline-block">
             <BrandMark className="h-6" />
           </Link>
           <p className="mt-4 font-serif text-xl text-ink-soft italic">Feel like yourself.</p>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-soft">
-            Modern, feminine womenswear designed to move with you, from day to night — for the woman who feels
+            Modern, feminine womenswear designed to move with you, from day to night, for the woman who feels
             like herself.
           </p>
         </div>
@@ -48,7 +48,7 @@ export default function SiteFooter() {
               { label: "Sizing Guide", href: "/help#sizing" },
               { label: "Shipping", href: "/help#shipping" },
               { label: "Returns", href: "/help#returns" },
-              { label: "Contact", href: "/help#contact" },
+              { label: "Contact", href: "/contact" },
             ]}
           />
         </div>

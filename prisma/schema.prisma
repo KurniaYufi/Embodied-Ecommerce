@@ -192,3 +192,26 @@ model Review {
   @@unique([userId, productId])
   @@map("reviews")
 }
+
+/// Messages sent from the public contact form, read in the admin panel.
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String
+  phone     String?
+  message   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
+/// One-time code that proves a customer owns the email they signed up with.
+model EmailVerificationCode {
+  email     String   @id
+  codeHash  String   @map("code_hash")
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("email_verification_codes")
+}

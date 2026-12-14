@@ -51,8 +51,7 @@ export default async function HelpPage() {
               Sizing Guide
             </h2>
             <p className="mt-4 text-[15px] leading-relaxed text-ink-soft">
-              Each piece comes in two sizes, S-M and M-L. Measurements below are taken with the garment laid flat. If you&apos;re
-              between sizes, we recommend sizing up — or message us and we&apos;ll help you choose.
+              Each piece comes in two sizes, S-M and M-L. Measurements below are taken with the garment laid flat.
             </p>
             {charts.map((p) => (
               <div key={p.slug} className="mt-8">
@@ -73,12 +72,12 @@ export default async function HelpPage() {
               Shipping
             </h2>
             <div className="mt-4 space-y-4 text-[15px] leading-relaxed text-ink-soft">
-              <p>Every piece is made in small batches — please allow 3–5 business days for your order to be prepared before it ships.</p>
+              <p>We ship across Indonesia. Your order is prepared and handed to the courier once your payment has been confirmed.</p>
               <p>
-                We ship nationwide across Indonesia via JNE and J&amp;T. Estimated delivery is 2–5 business days for Java and 4–8 business days
-                for other islands, depending on your location.
+                Delivery times depend on your location and the courier. You can follow the progress of your order from your order page at any
+                time.
               </p>
-              <p>You&apos;ll receive your order tracking details once your payment has been confirmed and your package has shipped.</p>
+              <p>Please make sure your address and phone number are complete and correct at checkout.</p>
             </div>
           </section>
 
@@ -88,11 +87,11 @@ export default async function HelpPage() {
             </h2>
             <div className="mt-4 space-y-4 text-[15px] leading-relaxed text-ink-soft">
               <p>
-                We accept returns and exchanges within 7 days of delivery, provided the item is unworn, unwashed, and still has its original tags
-                attached.
+                We hope you love your order. If something isn&apos;t quite right, please contact us as soon as you receive it and include your
+                order number.
               </p>
-              <p>To start a return, reach out to us via the contact details below with your order number and the reason for return.</p>
-              <p>Sale items and accessories are final sale and cannot be returned or exchanged.</p>
+              <p>Items should be unworn, unwashed and in their original condition, with all tags still attached.</p>
+              <p>We&apos;ll review your request and let you know the next steps.</p>
             </div>
           </section>
 
@@ -100,25 +99,10 @@ export default async function HelpPage() {
             <h2 id="contact-heading" className="display text-4xl">
               Contact
             </h2>
-            <dl className="mt-5 grid grid-cols-1 gap-5 text-sm sm:grid-cols-3">
-              <div>
-                <dt className="eyebrow">Email</dt>
-                <dd className="mt-1.5 text-ink">
-                  hello@embodied.studio{" "}
-                  <a href="mailto:hello@embodied.studio" className="link ml-1 text-muted">
-                    (write)
-                  </a>
-                </dd>
-              </div>
-              <div>
-                <dt className="eyebrow">Studio hours</dt>
-                <dd className="mt-1.5 text-ink">Monday–Friday, 09.00–17.00 WIB</dd>
-              </div>
-              <div>
-                <dt className="eyebrow">Studio</dt>
-                <dd className="mt-1.5 text-ink">Embodied Studio, Jakarta, Indonesia</dd>
-              </div>
-            </dl>
+            <p className="mt-4 text-[15px] leading-relaxed text-ink-soft">Questions about sizing, an order or a return? Send us a message.</p>
+            <Link href="/contact" className="btn btn-primary mt-6">
+              Contact us
+            </Link>
           </section>
         </div>
       </div>

@@ -10,6 +10,7 @@ const navItems = [
   { label: "Products", href: "/seller/products", group: "Master Data" },
   { label: "Categories", href: "/seller/categories", group: "Master Data" },
   { label: "Transactions", href: "/seller/transactions" },
+  { label: "Messages", href: "/seller/messages" },
   { label: "Payment Methods", href: "/seller/payment-methods" },
 ];
 

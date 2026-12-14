@@ -8,7 +8,6 @@ import TextField from "./TextField";
 export default function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
-  const [resetUrl, setResetUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -28,7 +27,6 @@ export default function ForgotPasswordForm() {
         return;
       }
       setSent(true);
-      setResetUrl(result.resetUrl ?? null);
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -40,14 +38,8 @@ export default function ForgotPasswordForm() {
     return (
       <div className="space-y-5">
         <p role="status" className="alert alert-success">
-          If an account exists for <strong>{email.trim()}</strong>, a password reset link has been generated.
+          If an account exists for <strong>{email.trim()}</strong>, we&apos;ve sent a password reset link to it. Please check your inbox and spam folder.
         </p>
-        {/* This project has no email service configured, so the link is shown here instead of being emailed. */}
-        {resetUrl && (
-          <Link href={resetUrl} className="btn btn-primary w-full">
-            Open reset link
-          </Link>
-        )}
         <p className="text-center text-sm text-muted">
           <Link href="/login" className="link text-ink">
             Return to log in

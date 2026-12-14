@@ -201,7 +201,7 @@ export default function ProductsManager({
                       {product.stock > 0 ? product.stock : "Out of stock"}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-xs text-neutral-500">{product.sizeLabels.join(", ") || "—"}</td>
+                  <td className="px-4 py-3 text-xs text-neutral-500">{product.sizeLabels.join(", ") || "-"}</td>
                   <td className="px-4 py-3">
                     <button type="button" onClick={() => openEdit(product)} className="mr-3 text-neutral-600 underline underline-offset-4 hover:text-neutral-900">
                       Edit

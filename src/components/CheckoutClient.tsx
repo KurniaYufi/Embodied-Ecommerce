@@ -135,7 +135,7 @@ export default function CheckoutClient({
       // Keep the button disabled while navigating so the order can't be placed twice.
       router.replace(`/orders/${result.accessToken}?placed=1`);
     } catch {
-      setFormError("We couldn't reach the server. Please check your connection and try again — you have not been charged.");
+      setFormError("We couldn't reach the server. Please check your connection and try again. You have not been charged.");
       submittingRef.current = false;
       setSubmitting(false);
     }

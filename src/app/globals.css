@@ -268,6 +268,39 @@ section[id] {
   animation: fade-up 240ms ease-out both;
 }
 
+/* Hero slideshow: the incoming and outgoing photos move together. */
+@keyframes hero-slide-in {
+  from {
+    transform: translateX(var(--hero-from));
+  }
+}
+@keyframes hero-slide-out {
+  to {
+    transform: translateX(var(--hero-to));
+    visibility: hidden;
+  }
+}
+.hero-slide-in-next,
+.hero-slide-in-prev {
+  animation: hero-slide-in 900ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.hero-slide-out-next,
+.hero-slide-out-prev {
+  animation: hero-slide-out 900ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.hero-slide-in-next {
+  --hero-from: 100%;
+}
+.hero-slide-in-prev {
+  --hero-from: -100%;
+}
+.hero-slide-out-next {
+  --hero-to: -100%;
+}
+.hero-slide-out-prev {
+  --hero-to: 100%;
+}
+
 @keyframes shimmer {
   0% {
     background-position: -200% 0;

@@ -164,7 +164,7 @@ export default function TransactionsManager({
                         View
                       </Link>
                     ) : (
-                      "—"
+                      "-"
                     )}
                   </td>
                   <td className="px-4 py-3 text-xs text-neutral-500">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { registerUser } from "@/app/actions/auth";
 import { loginAction } from "@/app/actions/login";
 import TextField from "./TextField";
+import VerifyEmailForm from "./VerifyEmailForm";
 
 export default function RegisterForm({ redirectTo }: { redirectTo?: string }) {
   const [name, setName] = useState("");
@@ -14,6 +15,7 @@ export default function RegisterForm({ redirectTo }: { redirectTo?: string }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [verifying, setVerifying] = useState(false);
 
   const clear = (key: string) => errors[key] && setErrors((e) => ({ ...e, [key]: "" }));
 
@@ -43,6 +45,12 @@ export default function RegisterForm({ redirectTo }: { redirectTo?: string }) {
         return;
       }
 
+      if (result.needsVerification) {
+        setVerifying(true);
+        setPending(false);
+        return;
+      }
+
       // Sign straight in; the login action redirects on success.
       const formData = new FormData();
       formData.set("email", email.trim());
@@ -59,6 +67,8 @@ export default function RegisterForm({ redirectTo }: { redirectTo?: string }) {
       setPending(false);
     }
   };
+
+  if (verifying) return <VerifyEmailForm email={email.trim()} password={password} redirectTo={redirectTo} />;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>

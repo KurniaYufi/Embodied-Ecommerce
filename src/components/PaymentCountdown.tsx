@@ -46,7 +46,7 @@ export default function PaymentCountdown({ deadline }: { deadline: string }) {
       </div>
       <p className="mt-1 text-[13px]">
         {remaining === 0
-          ? "Time is up — refreshing your order status…"
+          ? "Time is up. Refreshing your order status…"
           : "This order will be cancelled automatically if payment proof isn't uploaded in time."}
       </p>
     </div>

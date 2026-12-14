@@ -73,7 +73,7 @@ export default function ProductDetailClient({
     if (added === 0 || limitedBy) {
       show(
         limitedBy === "stock"
-          ? `Only ${stock} in stock — your bag has the maximum available.`
+          ? `Only ${stock} in stock. Your bag has the maximum available.`
           : `You can add up to ${MAX_QTY_PER_LINE} of each item.`,
         { tone: added === 0 ? "error" : "default" }
       );
@@ -87,7 +87,7 @@ export default function ProductDetailClient({
 
       <p className={`mt-3 flex items-center gap-2 text-[13px] ${soldOut ? "text-danger" : stock <= lowStockThreshold ? "text-warning" : "text-success"}`}>
         <span aria-hidden className="h-2 w-2 rounded-full bg-current" />
-        {soldOut ? "Sold out" : stock <= lowStockThreshold ? `Low stock — only ${stock} left` : "In stock, ready to ship"}
+        {soldOut ? "Sold out" : stock <= lowStockThreshold ? `Low stock, only ${stock} left` : "In stock, ready to ship"}
       </p>
 
       {hasSizes && (
@@ -169,7 +169,7 @@ export default function ProductDetailClient({
             </div>
           )}
           <p className="text-[15px] leading-relaxed text-ink-soft">
-            Each piece comes in two sizes, S-M and M-L. If you&apos;re between sizes, we recommend sizing up.{" "}
+            Each piece comes in two sizes, S-M and M-L.{" "}
             <Link href="/help#sizing" className="link text-ink">
               See the size guide
             </Link>
@@ -178,8 +178,8 @@ export default function ProductDetailClient({
         </Accordion>
         <Accordion title="Shipping & Returns">
           <p className="text-[15px] leading-relaxed text-ink-soft">
-            We ship nationwide across Indonesia via JNE and J&amp;T. Returns and exchanges are accepted within 7 days of delivery for unworn
-            items with tags attached.{" "}
+            We ship across Indonesia. If something isn&apos;t quite right with your order, contact us as soon as you receive it and keep the item
+            unworn with its tags attached.{" "}
             <Link href="/help#shipping" className="link text-ink">
               Read more
             </Link>

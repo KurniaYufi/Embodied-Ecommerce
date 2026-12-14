@@ -40,7 +40,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
         } catch {
-          show("Couldn't copy automatically — please select and copy it manually.", { tone: "error" });
+          show("Couldn't copy automatically. Please select and copy it manually.", { tone: "error" });
         }
       }}
       className="inline-flex h-8 items-center gap-1.5 border border-line-strong px-2.5 text-[12px] text-ink hover:border-ink"
@@ -129,7 +129,7 @@ export default function PaymentProofUpload({ token, paymentMethods, subtotal, ha
     return (
       <div className="alert alert-warning">
         No payment method is available right now. Please{" "}
-        <Link href="/help#contact" className="underline underline-offset-2">
+        <Link href="/contact" className="underline underline-offset-2">
           contact us
         </Link>{" "}
         with your order number so we can help you complete the payment.

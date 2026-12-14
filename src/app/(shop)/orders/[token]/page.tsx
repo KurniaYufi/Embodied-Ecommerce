@@ -77,7 +77,7 @@ export default async function OrderStatusPage({
         <div role="status" className="alert alert-success mt-8 flex items-start gap-3">
           <CheckIcon className="mt-0.5 h-5 w-5 shrink-0" />
           <div>
-            <p className="font-medium">Thank you — your order has been placed.</p>
+            <p className="font-medium">Thank you! Your order has been placed.</p>
             <p className="mt-0.5">Complete the payment below to confirm it. Bookmark this page to check your order status later.</p>
           </div>
         </div>
@@ -201,7 +201,7 @@ export default async function OrderStatusPage({
 
             <div className="text-sm text-muted">
               Questions about this order?{" "}
-              <Link href="/help#contact" className="link text-ink">
+              <Link href="/contact" className="link text-ink">
                 Contact us
               </Link>{" "}
               with your order number.

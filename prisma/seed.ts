@@ -66,7 +66,7 @@ async function main() {
       slug: "monroe-pants",
       name: "Monroe Pants",
       description:
-        "Ivory wide-leg trousers with a fluid, satin-like drape, finished with a deep scalloped black lace hem. They sit at the waist and fall straight to the floor — made to pair with the Fleur Lace Top.",
+        "Ivory wide-leg trousers with a fluid, satin-like drape, finished with a deep scalloped black lace hem. They sit at the waist and fall straight to the floor, made to pair with the Fleur Lace Top.",
       price: 500000,
       photos: 4,
       sizeChart: undefined,
@@ -75,7 +75,7 @@ async function main() {
       slug: "fleur-lace-top",
       name: "Fleur Lace Top",
       description:
-        "A fitted black top with a sheer floral lace yoke that frames the neckline and falls into soft cap sleeves. Gently ruched at the centre front and cut to skim the body — wear it with the Monroe Pants for evening, or with denim by day.",
+        "A fitted black top with a sheer floral lace yoke that frames the neckline and falls into soft cap sleeves. Gently ruched at the centre front and cut to skim the body. Wear it with the Monroe Pants for evening, or with denim by day.",
       price: 350000,
       photos: 4,
       sizeChart: [

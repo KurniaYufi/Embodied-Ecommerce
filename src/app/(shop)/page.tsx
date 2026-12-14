@@ -1,13 +1,19 @@
-import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { toProductCard } from "@/lib/products";
 import { formatRupiah } from "@/lib/format";
+import HeroSlider, { type HeroSlide } from "@/components/HeroSlider";
 import Marquee from "@/components/Marquee";
 import ProductImage from "@/components/ProductImage";
 import ShopProductCard from "@/components/ShopProductCard";
 import SectionHeading from "@/components/SectionHeading";
 import { ArrowRightIcon } from "@/components/Icons";
+
+const HERO_SLIDES: HeroSlide[] = [
+  { desktop: "/images/hero-1-desktop.jpg", mobile: "/images/hero-1-mobile.jpg" },
+  { desktop: "/images/hero-3-desktop.jpg", mobile: "/images/hero-3-mobile.jpg" },
+  { desktop: "/images/hero-4-desktop.jpg", mobile: "/images/hero-4-mobile.jpg" },
+];
 
 const LOOKBOOK = [
   { image: "/images/lookbook-1.jpg", caption: "Slow mornings · The Eden Set" },
@@ -22,57 +28,26 @@ export default async function HomePage() {
 
   const featured = featuredRaw ?? (await prisma.product.findFirst({ orderBy: { id: "asc" } }));
   const latest = latestRaw.map(toProductCard);
-  // Tiles show each piece's last gallery shot so they don't repeat the cover photos in the grid below.
-  const tiles = latestRaw.map((p) => ({ slug: p.slug, name: p.name, gradient: p.gradient, image: p.images.at(-1) ?? p.image }));
+  // Tiles use the close-up that product cards reveal on hover; the detail band uses the next shot so nothing repeats.
+  const tiles = latestRaw.map((p) => ({ slug: p.slug, name: p.name, gradient: p.gradient, image: p.images[0] ?? p.image }));
   const details = latestRaw
-    .filter((p) => p.images.length > 0)
+    .filter((p) => p.images.length > 1)
     .slice(0, 2)
-    .map((p) => ({ slug: p.slug, name: p.name, gradient: p.gradient, image: p.images[0] }));
+    .map((p) => ({ slug: p.slug, name: p.name, gradient: p.gradient, image: p.images[1] }));
 
   return (
     <>
       {/* Hero */}
-      <section className="relative isolate -mt-[calc(4rem+1px)] overflow-hidden bg-neutral-950 text-white lg:-mt-[calc(4.5rem+1px)]">
-        <Image
-          src="/images/hero-mobile.jpg"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="-z-20 object-cover object-center lg:hidden"
-        />
-        <Image
-          src="/images/hero-desktop.jpg"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="-z-20 hidden object-cover object-center lg:block"
-        />
-        <div
-          aria-hidden
-          className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/45 to-black/10 lg:bg-gradient-to-r lg:from-black/85 lg:via-black/45 lg:to-transparent"
-        />
-        {/* Keeps the transparent header legible over the top of the photo. */}
-        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-black/55 to-transparent" />
-        <div className="container-wide flex min-h-[min(92svh,56rem)] flex-col justify-end pt-48 pb-14 lg:justify-center lg:pt-36 lg:pb-24">
-          <div className="animate-fade-up max-w-xl">
-            <h1 className="font-serif text-[clamp(3.25rem,9vw,7.5rem)] leading-[0.92] font-medium tracking-tight">
-              Feel like
-              <br />
-              <span className="italic">yourself.</span>
-            </h1>
-            <p className="mt-7 max-w-md text-[15px] leading-relaxed text-white/75">
-              Modern, feminine, and quietly elegant — pieces designed to move with you, from day to night.
-            </p>
-            <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-              <Link href="/collection" className="btn btn-on-dark">
-                Shop the Collection
-              </Link>
-              <Link href="/collection?category=new" className="btn btn-outline-on-dark">
-                New Arrivals
-              </Link>
-            </div>
+      <HeroSlider slides={HERO_SLIDES}>
+        <h1 className="sr-only">Embodied: Feel like yourself</h1>
+        <div className="container-wide flex min-h-[min(92svh,56rem)] flex-col justify-end pt-48 pb-10">
+          <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+            <Link href="/collection" className="btn btn-on-dark">
+              Shop the Collection
+            </Link>
+            <Link href="/collection?category=new" className="btn btn-outline-on-dark">
+              New Arrivals
+            </Link>
           </div>
         </div>
 
@@ -94,7 +69,7 @@ export default async function HomePage() {
             <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </Link>
         )}
-      </section>
+      </HeroSlider>
 
       <Marquee
         items={["modern · feminine · quietly elegant", "made to move with you", "day to night", "feels like yourself", "new arrival"]}
@@ -172,14 +147,13 @@ export default async function HomePage() {
           <div className="lg:col-span-6 lg:col-start-7">
             <p className="eyebrow">About Us</p>
             <h2 id="studio-heading" className="display mt-4 text-4xl leading-tight sm:text-5xl">
-              Modern, feminine, and <span className="italic">quietly elegant</span> — that&apos;s who we are.
+              Modern, feminine, and <span className="italic">quietly elegant</span>, that&apos;s who we are.
             </h2>
             <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-ink-soft">
               Every piece is designed to move with you, from day to night.
             </p>
             <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-ink-soft">
-              We make womenswear for the woman who feels like herself. Slow production, limited quantities,
-              thoughtful design. Nothing more.
+              We make womenswear for the woman who feels like herself.
             </p>
             <Link href="/collection" className="btn btn-secondary mt-8">
               Discover the Collection

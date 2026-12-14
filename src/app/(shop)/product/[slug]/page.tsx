@@ -5,6 +5,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { LOW_STOCK, productBadge, toProductCard } from "@/lib/products";
 import ProductImage from "@/components/ProductImage";
+import ZoomImage from "@/components/ZoomImage";
 import StarRating from "@/components/StarRating";
 import ProductDetailClient from "@/components/ProductDetailClient";
 import ShopProductCard from "@/components/ShopProductCard";
@@ -110,7 +111,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     key={src}
                     className={`aspect-[3/4] w-[85%] shrink-0 snap-center overflow-hidden bg-sunken sm:w-[70%] lg:w-auto ${i === 0 ? "lg:col-span-2" : ""}`}
                   >
-                    <ProductImage
+                    <ZoomImage
                       image={src}
                       gradient={product.gradient}
                       alt={i === 0 ? product.name : `${product.name}, photo ${i + 1}`}
@@ -121,7 +122,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </ul>
             ) : (
               <div className="aspect-[3/4] overflow-hidden bg-sunken lg:sticky lg:top-28">
-                <ProductImage image={product.image} gradient={product.gradient} alt={product.name} priority />
+                {gallery.length === 1 ? (
+                  <ZoomImage image={gallery[0]} gradient={product.gradient} alt={product.name} priority />
+                ) : (
+                  <ProductImage gradient={product.gradient} alt={product.name} />
+                )}
               </div>
             )}
           </div>

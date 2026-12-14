@@ -43,7 +43,7 @@ export default async function DashboardPage() {
       <div className="mt-10 border border-neutral-200 p-6 dark:border-neutral-800">
         <h2 className="font-serif text-lg">Recently Added Products</h2>
         {recentProducts.length === 0 ? (
-          <p className="mt-4 text-sm text-neutral-500">No products yet — add one from Master Data.</p>
+          <p className="mt-4 text-sm text-neutral-500">No products yet. Add one from Master Data.</p>
         ) : (
           <div className="mt-4 space-y-3">
             {recentProducts.map((product) => (

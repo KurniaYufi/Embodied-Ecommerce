@@ -1,7 +1,13 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { isEmailEnabled } from "@/lib/mailer";
+
+/** The password was right, but the customer has not confirmed their email yet. */
+export class EmailNotVerified extends CredentialsSignin {
+  code = "email_not_verified";
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
@@ -24,6 +30,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const valid = await bcrypt.compare(password, user.password);
         if (!valid) return null;
+
+        // Admin accounts are created by the owner, not through public sign-up.
+        if (isEmailEnabled() && user.role !== "admin" && !user.emailVerifiedAt) throw new EmailNotVerified();
 
         return {
           id: String(user.id),

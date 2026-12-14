@@ -132,7 +132,7 @@ export default function PaymentMethodsManager({ paymentMethods }: { paymentMetho
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={pm.imagePath} alt={pm.name} className="h-10 w-10 object-contain" />
                     ) : (
-                      "—"
+                      "-"
                     )}
                   </td>
                   <td className="px-4 py-3">

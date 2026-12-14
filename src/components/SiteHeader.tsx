@@ -39,7 +39,7 @@ export default async function SiteHeader() {
     <>
       <AnnouncementBar>
         <span className="sm:hidden">The new collection is here.</span>
-        <span className="hidden sm:inline">The new collection is here — discover pieces made to move with you.</span>{" "}
+        <span className="hidden sm:inline">The new collection is here. Discover pieces made to move with you.</span>{" "}
         <Link href="/collection" className="underline underline-offset-2 hover:opacity-80">
           Shop now
         </Link>
@@ -53,7 +53,7 @@ export default async function SiteHeader() {
 
           <Link
             href="/"
-            aria-label="Embodied — home"
+            aria-label="Embodied home"
             className="absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0"
           >
             <BrandMark />
