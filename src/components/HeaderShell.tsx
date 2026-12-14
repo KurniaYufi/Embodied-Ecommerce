@@ -28,7 +28,7 @@ export default function HeaderShell({ children }: { children: React.ReactNode })
       data-scrolled={scrolled || undefined}
       className={`group/header sticky top-0 z-40 border-b transition-[background-color,border-color,color] duration-300 ${
         scrolled
-          ? "border-line bg-paper/90 text-ink backdrop-blur-md supports-backdrop-filter:bg-paper/80"
+          ? "border-line bg-paper text-ink"
           : `border-transparent bg-transparent ${overHero ? "text-white" : "text-ink"}`
       }`}
     >

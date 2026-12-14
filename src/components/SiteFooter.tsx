@@ -1,20 +1,21 @@
 import Link from "next/link";
 import FooterLinks from "./FooterLinks";
+import BrandMark from "./BrandMark";
 
 export default function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer id="about" className="mt-24 bg-neutral-950 text-neutral-100">
+    <footer id="about" className="mt-24 border-t border-line bg-surface text-ink">
       <div className="container-page grid grid-cols-2 gap-x-8 gap-y-12 py-16 md:grid-cols-4 lg:grid-cols-12 lg:py-20">
         <div className="col-span-2 md:col-span-4 lg:col-span-3">
-          <Link href="/" className="font-serif text-3xl font-semibold tracking-[0.32em] uppercase">
-            Embodied
+          <Link href="/" aria-label="Embodied — home" className="inline-block">
+            <BrandMark className="h-6" />
           </Link>
-          <p className="mt-4 font-serif text-xl text-neutral-300 italic">Feel like yourself.</p>
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-neutral-400">
-            Modern, feminine womenswear in natural fibres — linen, cotton, tencel — designed to move with you, from
-            day to night, made in small batches in Jakarta.
+          <p className="mt-4 font-serif text-xl text-ink-soft italic">Feel like yourself.</p>
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-soft">
+            Modern, feminine womenswear designed to move with you, from day to night — for the woman who feels
+            like herself.
           </p>
         </div>
 
@@ -34,7 +35,7 @@ export default function SiteFooter() {
           <FooterLinks
             title="Studio"
             links={[
-              { label: "Our Story", href: "/#studio" },
+              { label: "About Us", href: "/#studio" },
               { label: "Lookbook", href: "/#lookbook" },
             ]}
           />
@@ -65,10 +66,9 @@ export default function SiteFooter() {
         </div>
       </div>
 
-      <div className="border-t border-white/10">
-        <div className="container-page flex flex-col gap-2 py-6 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; {year} Embodied Studio, Jakarta, Indonesia.</p>
-          <p>Handcrafted with intention.</p>
+      <div className="border-t border-line">
+        <div className="container-page py-6 text-center text-[11px] tracking-[0.16em] text-ink-soft uppercase">
+          <p>&copy; {year} Embodied Studio, Indonesia</p>
         </div>
       </div>
     </footer>

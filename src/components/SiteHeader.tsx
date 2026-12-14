@@ -28,6 +28,7 @@ export default async function SiteHeader() {
     ...categories.map((c) => ({ label: c.name, href: `/collection?category=${c.slug}` })),
     { label: "New In", href: "/collection?category=new" },
     { label: "Lookbook", href: "/#lookbook" },
+    { label: "About Us", href: "/#studio" },
   ];
 
   const user = session?.user
@@ -37,14 +38,14 @@ export default async function SiteHeader() {
   return (
     <>
       <AnnouncementBar>
-        <span className="sm:hidden">Handmade in small batches.</span>
-        <span className="hidden sm:inline">Handmade in small batches — please allow 3–5 days for dispatch.</span>{" "}
-        <Link href="/help#shipping" className="underline underline-offset-2 hover:opacity-80">
-          Shipping info
+        <span className="sm:hidden">The new collection is here.</span>
+        <span className="hidden sm:inline">The new collection is here — discover pieces made to move with you.</span>{" "}
+        <Link href="/collection" className="underline underline-offset-2 hover:opacity-80">
+          Shop now
         </Link>
       </AnnouncementBar>
       <HeaderShell>
-        <div className="container-page relative flex h-16 items-center justify-between gap-4 lg:h-18">
+        <div className="container-wide relative flex h-16 items-center justify-between gap-4 lg:h-18">
           <div className="flex items-center gap-1 lg:hidden">
             <MobileNav links={navLinks} user={user} />
             <HeaderSearch />

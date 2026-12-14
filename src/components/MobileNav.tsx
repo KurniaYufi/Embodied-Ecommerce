@@ -30,11 +30,6 @@ export default function MobileNav({ links, user }: { links: NavItem[]; user: Hea
                 </Link>
               </li>
             ))}
-            <li>
-              <Link href="/#studio" onClick={close} className="flex py-4 font-serif text-2xl text-ink">
-                Our Story
-              </Link>
-            </li>
           </ul>
         </nav>
 

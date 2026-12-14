@@ -6,6 +6,8 @@ export type ProductCardData = {
   stock: number;
   gradient: string;
   image: string | null;
+  /** Second photo, revealed when the card is hovered. */
+  hoverImage: string | null;
   badge: string | null;
   averageRating: number;
   reviewsCount: number;
@@ -19,6 +21,7 @@ type ProductWithReviews = {
   stock: number;
   gradient: string;
   image: string | null;
+  images?: string[];
   isBestseller: boolean;
   isNew: boolean;
   reviews?: { rating: number }[];
@@ -39,6 +42,7 @@ export function toProductCard(p: ProductWithReviews): ProductCardData {
     stock: p.stock,
     gradient: p.gradient,
     image: p.image,
+    hoverImage: p.images?.[0] ?? null,
     badge: productBadge(p),
     averageRating: reviewsCount > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewsCount : 0,
     reviewsCount,

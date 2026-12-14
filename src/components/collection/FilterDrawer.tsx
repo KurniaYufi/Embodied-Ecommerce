@@ -6,7 +6,7 @@ import { FilterIcon } from "../Icons";
 import { useCollectionQuery } from "./CollectionQuery";
 import { CLEAR_ALL } from "./ActiveFilterChips";
 
-export default function MobileFilters({
+export default function FilterDrawer({
   activeCount,
   resultCount,
   children,
@@ -20,7 +20,7 @@ export default function MobileFilters({
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-expanded={open} className="btn btn-quiet btn-sm gap-2 lg:hidden">
+      <button type="button" onClick={() => setOpen(true)} aria-expanded={open} className="btn btn-quiet btn-sm gap-2">
         <FilterIcon className="h-4 w-4" />
         Filters
         {activeCount > 0 && (

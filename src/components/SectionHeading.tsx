@@ -6,12 +6,26 @@ export default function SectionHeading({
   eyebrow,
   title,
   action,
+  centered = false,
 }: {
   id?: string;
   eyebrow?: string;
   title: string;
   action?: { label: string; href: string };
+  /** Centered, small-caps title for editorial sections; put any action link below the content. */
+  centered?: boolean;
 }) {
+  if (centered) {
+    return (
+      <div className="text-center">
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+        <h2 id={id} className="mt-3 font-serif text-2xl font-medium tracking-[0.16em] uppercase sm:text-[28px]">
+          {title}
+        </h2>
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-end justify-between gap-6">
       <div>

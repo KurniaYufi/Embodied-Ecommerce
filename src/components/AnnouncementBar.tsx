@@ -17,7 +17,7 @@ export default function AnnouncementBar({ children }: { children: React.ReactNod
   };
 
   return (
-    <div data-announcement className="relative bg-ink px-12 py-2 text-center text-[11px] tracking-[0.14em] text-paper">
+    <div data-announcement className="relative border-b border-line bg-sunken px-12 py-2 text-center text-[11px] tracking-[0.14em] text-ink-soft">
       {children}
       <button
         type="button"

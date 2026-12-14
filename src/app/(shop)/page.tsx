@@ -9,27 +9,25 @@ import ShopProductCard from "@/components/ShopProductCard";
 import SectionHeading from "@/components/SectionHeading";
 import { ArrowRightIcon } from "@/components/Icons";
 
+const LOOKBOOK = [
+  { image: "/images/lookbook-1.jpg", caption: "Slow mornings · The Eden Set" },
+  { image: "/images/lookbook-2.jpg", caption: "Day to night · Fleur Lace Top" },
+];
+
 export default async function HomePage() {
-  const [featuredRaw, latestRaw, lookbookRaw, categories] = await Promise.all([
+  const [featuredRaw, latestRaw] = await Promise.all([
     prisma.product.findFirst({ where: { isBestseller: true, stock: { gt: 0 } }, orderBy: { id: "asc" } }),
     prisma.product.findMany({ orderBy: { createdAt: "desc" }, take: 4, include: { reviews: { select: { rating: true } } } }),
-    prisma.product.findMany({ where: { isNew: true }, orderBy: { id: "asc" }, take: 3, include: { reviews: { select: { rating: true } } } }),
-    prisma.category.findMany({
-      orderBy: { name: "asc" },
-      include: {
-        _count: { select: { products: true } },
-        products: { take: 2, orderBy: { id: "asc" }, select: { id: true, image: true, gradient: true } },
-      },
-    }),
   ]);
 
   const featured = featuredRaw ?? (await prisma.product.findFirst({ orderBy: { id: "asc" } }));
   const latest = latestRaw.map(toProductCard);
-  const lookbook = lookbookRaw.map(toProductCard);
-  // Prefer a category cover that is not already the hero's featured product.
-  const shopCategories = categories
-    .filter((c) => c._count.products > 0)
-    .map((c) => ({ ...c, cover: c.products.find((p) => p.id !== featured?.id) ?? c.products[0] }));
+  // Tiles show each piece's last gallery shot so they don't repeat the cover photos in the grid below.
+  const tiles = latestRaw.map((p) => ({ slug: p.slug, name: p.name, gradient: p.gradient, image: p.images.at(-1) ?? p.image }));
+  const details = latestRaw
+    .filter((p) => p.images.length > 0)
+    .slice(0, 2)
+    .map((p) => ({ slug: p.slug, name: p.name, gradient: p.gradient, image: p.images[0] }));
 
   return (
     <>
@@ -57,10 +55,9 @@ export default async function HomePage() {
         />
         {/* Keeps the transparent header legible over the top of the photo. */}
         <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-black/55 to-transparent" />
-        <div className="container-page flex min-h-[min(92svh,56rem)] flex-col justify-end pt-48 pb-14 lg:justify-center lg:pt-36 lg:pb-24">
+        <div className="container-wide flex min-h-[min(92svh,56rem)] flex-col justify-end pt-48 pb-14 lg:justify-center lg:pt-36 lg:pb-24">
           <div className="animate-fade-up max-w-xl">
-            <p className="text-[11px] font-medium tracking-[0.3em] text-white/70 uppercase">Womenswear · Indonesia · Est. 2024</p>
-            <h1 className="mt-6 font-serif text-[clamp(3.25rem,9vw,7.5rem)] leading-[0.92] font-medium tracking-tight">
+            <h1 className="font-serif text-[clamp(3.25rem,9vw,7.5rem)] leading-[0.92] font-medium tracking-tight">
               Feel like
               <br />
               <span className="italic">yourself.</span>
@@ -82,7 +79,7 @@ export default async function HomePage() {
         {featured && (
           <Link
             href={`/product/${featured.slug}`}
-            className="group absolute right-6 bottom-6 hidden items-center gap-4 bg-black/45 p-3 pr-5 backdrop-blur-md transition-colors hover:bg-black/60 lg:flex xl:right-10 xl:bottom-10"
+            className="group absolute right-16 bottom-10 hidden items-center gap-4 bg-black/45 p-3 pr-5 backdrop-blur-md transition-colors hover:bg-black/60 lg:flex xl:right-20"
           >
             <span className="h-20 w-16 shrink-0 overflow-hidden bg-white">
               <ProductImage image={featured.image} gradient={featured.gradient} alt="" decorative />
@@ -103,28 +100,60 @@ export default async function HomePage() {
         items={["modern · feminine · quietly elegant", "made to move with you", "day to night", "feels like yourself", "new arrival"]}
       />
 
-      {/* Shop by category */}
-      {shopCategories.length > 1 && (
-        <section aria-labelledby="categories-heading" className="container-page pt-20 lg:pt-28">
-          <SectionHeading id="categories-heading" eyebrow="Explore" title="Shop by Category" />
-          <div className={`mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 ${shopCategories.length >= 3 ? "lg:grid-cols-3" : ""}`}>
-            {shopCategories.map((c) => (
-              <Link key={c.id} href={`/collection?category=${c.slug}`} className="group block">
-                <div className="aspect-[4/5] overflow-hidden bg-white">
+      {/* Shop the pieces — full-bleed tiles */}
+      {tiles.length > 0 && (
+        <section aria-label="Shop the collection" className="pt-2">
+          <ul className={`grid gap-1 ${tiles.length === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2"} ${tiles.length >= 4 ? "lg:grid-cols-4" : ""}`}>
+            {tiles.map((t) => (
+              <li key={t.slug}>
+                <Link href={`/product/${t.slug}`} className="group relative block aspect-[3/4] overflow-hidden bg-sunken">
                   <div className="h-full w-full transition-transform duration-700 ease-out group-hover:scale-[1.03]">
-                    <ProductImage image={c.cover?.image} gradient={c.cover?.gradient} alt="" decorative />
+                    <ProductImage image={t.image} gradient={t.gradient} alt="" decorative />
                   </div>
-                </div>
-                <div className="mt-4 flex items-center justify-between border-b border-line pb-4">
-                  <div>
-                    <h3 className="display text-3xl">{c.name}</h3>
-                    <p className="mt-0.5 text-[13px] text-muted">
-                      {c._count.products} piece{c._count.products === 1 ? "" : "s"}
+                  <div aria-hidden className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent" />
+                  <div className="absolute bottom-4 left-4 text-white sm:bottom-6 sm:left-6">
+                    <p className="font-serif text-lg font-medium tracking-[0.12em] uppercase sm:text-2xl">{t.name}</p>
+                    <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] tracking-[0.18em] uppercase opacity-90">
+                      Shop now <ArrowRightIcon className="h-3 w-3 transition-transform group-hover:translate-x-1" />
                     </p>
                   </div>
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full border border-line-strong text-ink transition-colors group-hover:border-ink group-hover:bg-ink group-hover:text-paper">
-                    <ArrowRightIcon className="h-4 w-4" />
-                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* New arrivals */}
+      <section id="collection" aria-labelledby="latest-heading" className="container-page pt-20 lg:pt-28">
+        <SectionHeading id="latest-heading" title="New Arrivals" centered />
+        {latest.length === 0 ? (
+          <p className="mt-10 text-center text-sm text-muted">New pieces are on their way.</p>
+        ) : (
+          <>
+            <div className={`mt-10 grid grid-cols-2 gap-x-3 gap-y-10 sm:gap-x-4 ${latest.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+              {latest.map((p) => (
+                <ShopProductCard key={p.id} product={p} />
+              ))}
+            </div>
+            <div className="mt-12 text-center">
+              <Link href="/collection" className="group inline-flex items-center gap-2 text-[12px] font-medium tracking-[0.18em] text-ink uppercase">
+                <span className="link">View all products</span>
+                <ArrowRightIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+              </Link>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Detail band — two half-width close-ups */}
+      {details.length === 2 && (
+        <section aria-label="Details" className="pt-20 lg:pt-28">
+          <div className="grid grid-cols-2">
+            {details.map((d) => (
+              <Link key={d.slug} href={`/product/${d.slug}`} aria-label={d.name} className="group relative block aspect-[4/5] overflow-hidden bg-sunken lg:aspect-[5/4]">
+                <div className="h-full w-full transition-transform duration-700 ease-out group-hover:scale-[1.03]">
+                  <ProductImage image={d.image} gradient={d.gradient} alt="" decorative />
                 </div>
               </Link>
             ))}
@@ -132,31 +161,12 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Latest */}
-      <section id="collection" aria-labelledby="latest-heading" className="container-page pt-20 lg:pt-28">
-        <SectionHeading
-          id="latest-heading"
-          eyebrow="Just Landed"
-          title="The Latest Pieces"
-          action={{ label: "View all", href: "/collection" }}
-        />
-        {latest.length === 0 ? (
-          <p className="mt-10 text-sm text-muted">New pieces are on their way.</p>
-        ) : (
-          <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
-            {latest.map((p) => (
-              <ShopProductCard key={p.id} product={p} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Studio notes */}
-      <section id="studio" aria-labelledby="studio-heading" className="container-page pt-20 lg:pt-28">
-        <div className="grid grid-cols-1 items-center gap-10 border-y border-line py-14 lg:grid-cols-12 lg:gap-16 lg:py-20">
+      {/* About us */}
+      <section id="studio" aria-labelledby="studio-heading" className="container-page scroll-mt-24 pt-20 lg:pt-28">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-5">
-            <div className="aspect-[4/5] max-w-md overflow-hidden bg-gradient-to-br from-stone-200 to-stone-400">
-              <ProductImage image="/images/about.jpg" gradient="from-stone-200 to-stone-400" alt="" decorative />
+            <div className="aspect-[4/5] max-w-md overflow-hidden bg-sunken">
+              <ProductImage image="/images/about.jpg" alt="" decorative />
             </div>
           </div>
           <div className="lg:col-span-6 lg:col-start-7">
@@ -165,14 +175,12 @@ export default async function HomePage() {
               Modern, feminine, and <span className="italic">quietly elegant</span> — that&apos;s who we are.
             </h2>
             <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-ink-soft">
-              Every piece is designed to move with you, from day to night. We work with natural fibres — linen,
-              cotton, tencel — that breathe with the body and soften with wear.
+              Every piece is designed to move with you, from day to night.
             </p>
             <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-ink-soft">
               We make womenswear for the woman who feels like herself. Slow production, limited quantities,
               thoughtful design. Nothing more.
             </p>
-            <p className="mt-6 font-serif text-lg text-muted italic">— Embodied Studio, Jakarta</p>
             <Link href="/collection" className="btn btn-secondary mt-8">
               Discover the Collection
             </Link>
@@ -180,44 +188,21 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Lookbook */}
-      <section id="lookbook" aria-labelledby="lookbook-heading" className="container-page pt-20 lg:pt-28">
-        <SectionHeading
-          id="lookbook-heading"
-          eyebrow="Collection"
-          title="The Lookbook"
-          action={lookbook.length > 0 ? { label: "Shop new arrivals", href: "/collection?category=new" } : undefined}
-        />
-        {lookbook.length === 0 ? (
-          <p className="mt-10 text-sm text-muted">New looks are on their way.</p>
-        ) : (
-          <div className="mt-10 grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 md:grid-cols-3">
-            {lookbook.map((p) => (
-              <ShopProductCard key={p.id} product={p} aspect="aspect-[3/4]" />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Service promises — taken from the Help page */}
-      <section aria-label="Our promises" className="container-page pt-20 lg:pt-28">
-        <ul className="grid grid-cols-1 divide-y divide-line border-y border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          {[
-            { title: "Made in small batches", body: "Allow 3–5 business days for your piece to be prepared.", href: "/help#shipping" },
-            { title: "Nationwide shipping", body: "Delivered across Indonesia via JNE and J&T.", href: "/help#shipping" },
-            { title: "7-day returns", body: "Unworn items with tags attached can be returned.", href: "/help#returns" },
-          ].map((item) => (
-            <li key={item.title}>
-              <Link href={item.href} className="group block px-2 py-8 sm:px-8">
-                <p className="display text-2xl">{item.title}</p>
-                <p className="mt-2 text-sm text-muted">{item.body}</p>
-                <span className="mt-4 inline-flex items-center gap-2 text-[12px] font-medium tracking-[0.14em] text-ink uppercase">
-                  Learn more <ArrowRightIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                </span>
+      {/* Lookbook — editorial images with captions */}
+      <section id="lookbook" aria-labelledby="lookbook-heading" className="container-page scroll-mt-24 pt-20 lg:pt-28">
+        <SectionHeading id="lookbook-heading" title="The Lookbook" centered />
+        <div className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-12 sm:grid-cols-2 sm:gap-6">
+          {LOOKBOOK.map((look) => (
+            <figure key={look.image}>
+              <Link href="/collection" className="group block aspect-[4/5] overflow-hidden bg-sunken">
+                <div className="h-full w-full transition-transform duration-700 ease-out group-hover:scale-[1.03]">
+                  <ProductImage image={look.image} alt={look.caption} />
+                </div>
               </Link>
-            </li>
+              <figcaption className="mt-4 text-center text-[13px] tracking-[0.08em] text-ink-soft">{look.caption}</figcaption>
+            </figure>
           ))}
-        </ul>
+        </div>
       </section>
     </>
   );

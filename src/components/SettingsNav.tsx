@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 const links = [
   { label: "Profile", href: "/settings/profile" },
   { label: "Security", href: "/settings/security" },
-  { label: "Appearance", href: "/settings/appearance" },
 ];
 
 export default function SettingsNav() {

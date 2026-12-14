@@ -28,10 +28,9 @@ export default function AuthShell({
               <span className="italic">yourself.</span>
             </p>
             <p className="mt-6 max-w-sm text-sm leading-relaxed text-white/60">
-              Modern, feminine, and quietly elegant womenswear — made slowly in small batches in Jakarta.
+              Modern, feminine, and quietly elegant womenswear — designed to move with you, from day to night.
             </p>
           </div>
-          <p className="text-xs text-white/40">Womenswear · Indonesia · Est. 2024</p>
         </div>
       </div>
 

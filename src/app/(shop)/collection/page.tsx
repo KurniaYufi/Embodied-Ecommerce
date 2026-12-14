@@ -12,7 +12,7 @@ import StockFilterToggle from "@/components/collection/StockFilterToggle";
 import SortSelect from "@/components/collection/SortSelect";
 import SearchInput from "@/components/collection/SearchInput";
 import ActiveFilterChips, { type Chip } from "@/components/collection/ActiveFilterChips";
-import MobileFilters from "@/components/collection/MobileFilters";
+import FilterDrawer from "@/components/collection/FilterDrawer";
 
 type SearchParams = {
   search?: string;
@@ -102,9 +102,9 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
   if (priceFilter) chips.push({ label: PRICE_ITEMS.find((p) => p.value === priceFilter)!.label, param: "price" });
   if (!stockFilter) chips.push({ label: "Including sold out", param: "stock" });
 
-  const filters = (idPrefix: string) => (
+  const filters = (
     <>
-      <SearchInput id={`${idPrefix}-search`} defaultValue={search} />
+      <SearchInput id="filters-search" defaultValue={search} />
       <FilterList title="Category" items={categoryItems} param="category" active={categoryFilter} />
       <FilterList title="Price" items={PRICE_ITEMS} param="price" active={priceFilter} />
       <StockFilterToggle checked={stockFilter} />
@@ -114,8 +114,8 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
   return (
     <Suspense>
       <CollectionQueryProvider>
-        <div className="border-b border-line">
-          <div className="container-page py-10 lg:py-14">
+        <div>
+          <div className="container-page py-10 text-center lg:py-14">
             <nav aria-label="Breadcrumb" className="text-[13px] text-muted">
               <Link href="/" className="hover:text-ink">
                 Home
@@ -123,7 +123,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
               <span className="mx-2">/</span>
               <span className="text-ink">{title}</span>
             </nav>
-            <h1 className="display mt-4 text-5xl sm:text-6xl">{title}</h1>
+            <h1 className="mt-4 font-serif text-3xl font-medium tracking-[0.16em] uppercase sm:text-4xl">{title}</h1>
             {search && (
               <p className="mt-3 text-sm text-muted">
                 Showing results for <span className="text-ink">“{search}”</span>
@@ -132,17 +132,13 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
           </div>
         </div>
 
-        <div className="container-page flex gap-12 py-8 lg:py-12">
-          <aside aria-label="Filters" className="hidden w-60 shrink-0 lg:block">
-            <div className="sticky top-28 space-y-9">{filters("desktop")}</div>
-          </aside>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="container-page pb-8 lg:pb-12">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-3">
               <div className="flex items-center gap-3">
-                <MobileFilters activeCount={chips.length} resultCount={total}>
-                  {filters("mobile")}
-                </MobileFilters>
+                <FilterDrawer activeCount={chips.length} resultCount={total}>
+                  {filters}
+                </FilterDrawer>
                 <p className="text-sm text-muted" aria-live="polite">
                   {total} item{total !== 1 ? "s" : ""}
                 </p>
@@ -171,7 +167,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
                 </div>
               ) : (
                 <>
-                  <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 xl:grid-cols-3">
+                  <div className="mt-8 grid grid-cols-2 gap-x-3 gap-y-12 sm:gap-x-4 lg:grid-cols-3">
                     {products.map((product, i) => (
                       <ShopProductCard key={product.id} product={product} priority={i < 2} />
                     ))}

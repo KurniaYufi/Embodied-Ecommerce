@@ -28,14 +28,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafbf5" },
-    { media: "(prefers-color-scheme: dark)", color: "#1e1d1c" },
-  ],
+  themeColor: "#fafbf5",
+  colorScheme: "light",
 };
 
-// Applies the saved Appearance preference (and a dismissed announcement bar) before first paint to avoid a flash.
-const appearanceScript = `(function(){try{var m=localStorage.getItem("embodied-appearance")||"system";var d=m==="dark"||(m==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);if(sessionStorage.getItem("embodied-announcement-dismissed")==="1")document.documentElement.classList.add("announcement-dismissed");}catch(e){}})();`;
+// Hides a dismissed announcement bar before first paint to avoid a flash. The site is light-only.
+const bootScript = `(function(){try{localStorage.removeItem("embodied-appearance");if(sessionStorage.getItem("embodied-announcement-dismissed")==="1")document.documentElement.classList.add("announcement-dismissed");}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -45,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${instrumentSans.variable} ${cormorantGaramond.variable} h-full`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: appearanceScript }} />
+        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
         <style>{`.announcement-dismissed [data-announcement]{display:none}`}</style>
       </head>
       <body className="min-h-full bg-paper font-sans text-ink antialiased">
