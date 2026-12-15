@@ -20,7 +20,7 @@ type PaymentMethod = {
 type Props = {
   token: string;
   paymentMethods: PaymentMethod[];
-  subtotal: number;
+  total: number;
   hasExistingProof: boolean;
   currentMethodName: string | null;
 };
@@ -52,7 +52,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
-export default function PaymentProofUpload({ token, paymentMethods, subtotal, hasExistingProof, currentMethodName }: Props) {
+export default function PaymentProofUpload({ token, paymentMethods, total, hasExistingProof, currentMethodName }: Props) {
   const router = useRouter();
   const fileId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -149,8 +149,8 @@ export default function PaymentProofUpload({ token, paymentMethods, subtotal, ha
       <div className="mt-5 flex items-center justify-between border-y border-line py-4">
         <span className="text-sm text-muted">Amount to transfer</span>
         <span className="flex items-center gap-3">
-          <span className="text-lg font-medium tabular-nums">{formatRupiah(subtotal)}</span>
-          <CopyButton value={String(subtotal)} label="amount" />
+          <span className="text-lg font-medium tabular-nums">{formatRupiah(total)}</span>
+          <CopyButton value={String(total)} label="amount" />
         </span>
       </div>
 

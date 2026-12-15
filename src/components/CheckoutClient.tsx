@@ -8,10 +8,13 @@ import { useCartSync } from "@/contexts/useCartSync";
 import { useHydrated } from "@/lib/localStore";
 import { formatRupiah } from "@/lib/format";
 import { submitCheckout } from "@/app/actions/checkout";
+import type { ShippingMode } from "@/lib/shippingOptions";
 import CartLineItem from "./CartLineItem";
+import ShippingPicker from "./ShippingPicker";
+import { useShipping } from "./useShipping";
 import { AlertIcon, BagIcon } from "./Icons";
 
-type Fields = { customerName: string; customerPhone: string; shippingAddress: string; notes: string };
+type Fields = { customerName: string; customerEmail: string; customerPhone: string; shippingAddress: string; notes: string };
 type PaymentMethodSummary = { id: number; name: string; type: string };
 
 const DRAFT_KEY = "embodied-checkout-draft";
@@ -27,6 +30,7 @@ function readDraft(): Partial<Fields> {
 function validate(f: Fields): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!f.customerName.trim()) errors.customerName = "Full name is required.";
+  if (!/^\S+@\S+\.\S+$/.test(f.customerEmail.trim())) errors.customerEmail = "Enter a valid email address.";
   if (!f.customerPhone.trim()) errors.customerPhone = "Phone number is required.";
   else if (!/^\+?[0-9\s-]{8,20}$/.test(f.customerPhone.trim())) errors.customerPhone = "Enter a valid phone number (8–20 digits).";
   if (!f.shippingAddress.trim()) errors.shippingAddress = "Shipping address is required.";
@@ -37,17 +41,38 @@ function validate(f: Fields): Record<string, string> {
 
 export default function CheckoutClient({
   defaultName,
+  defaultEmail,
+  isLoggedIn,
   paymentMethods,
+  shippingMode,
+  fallbackRates,
 }: {
   defaultName: string;
+  defaultEmail: string;
+  isLoggedIn: boolean;
   paymentMethods: PaymentMethodSummary[];
+  shippingMode: ShippingMode;
+  fallbackRates: Record<string, number>;
 }) {
   const { items, subtotal, count, clearCart } = useCart();
   const hydrated = useHydrated();
   const router = useRouter();
   useCartSync(true);
+  const shipping = useShipping(
+    shippingMode,
+    fallbackRates,
+    items.flatMap((i) => (i.id === null ? [] : [{ id: i.id, qty: i.qty }])),
+  );
+  const chargesShipping = shipping.mode !== "off";
+  const total = subtotal + (shipping.choice?.cost ?? 0);
 
-  const [fields, setFields] = useState<Fields>({ customerName: defaultName, customerPhone: "", shippingAddress: "", notes: "" });
+  const [fields, setFields] = useState<Fields>({
+    customerName: defaultName,
+    customerEmail: defaultEmail,
+    customerPhone: "",
+    shippingAddress: "",
+    notes: "",
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -62,7 +87,7 @@ export default function CheckoutClient({
     const draft = readDraft();
     if (Object.keys(draft).length > 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from sessionStorage
-      setFields((f) => ({ ...f, ...draft, customerName: draft.customerName || f.customerName }));
+      setFields((f) => ({ ...f, ...draft, customerName: draft.customerName || f.customerName, customerEmail: draft.customerEmail || f.customerEmail }));
     }
   }, []);
 
@@ -89,6 +114,7 @@ export default function CheckoutClient({
     setItemErrors({});
 
     const clientErrors = validate(fields);
+    if (chargesShipping && !shipping.choice) clientErrors.shipping = "Please choose a delivery option.";
     setErrors(clientErrors);
     if (Object.keys(clientErrors).length > 0) {
       const first = Object.keys(clientErrors)[0];
@@ -109,20 +135,20 @@ export default function CheckoutClient({
     try {
       const result = await submitCheckout({
         customerName: fields.customerName,
+        customerEmail: fields.customerEmail,
         customerPhone: fields.customerPhone,
         shippingAddress: fields.shippingAddress,
         notes: fields.notes || null,
         items: items.map((i) => ({ id: i.id, size: i.size, qty: i.qty })),
+        shipping: shipping.choice,
       });
 
       if (!result.success) {
-        if (result.needsLogin) {
-          router.push(`/login?redirect=${encodeURIComponent("/checkout")}`);
-          return;
-        }
         setFormError(result.error);
         setErrors(result.fieldErrors ?? {});
         setItemErrors(result.itemErrors ?? {});
+        if (result.shippingFallback) shipping.switchToFallback();
+        else if (result.fieldErrors?.shipping) shipping.refresh();
         submittingRef.current = false;
         setSubmitting(false);
         return;
@@ -191,6 +217,15 @@ export default function CheckoutClient({
       <form onSubmit={handleSubmit} noValidate className="lg:col-span-7" aria-describedby={formError ? "checkout-form-error" : undefined}>
         <h2 className="display text-3xl">Shipping details</h2>
         <p className="mt-2 text-sm text-muted">Where should we send your order?</p>
+        {!isLoggedIn && (
+          <p className="mt-4 text-sm text-muted">
+            Already have an account?{" "}
+            <Link href={`/login?redirect=${encodeURIComponent("/checkout")}`} className="link text-ink">
+              Log in
+            </Link>{" "}
+            or continue as a guest.
+          </p>
+        )}
 
         {formError && (
           <div id="checkout-form-error" role="alert" className="alert alert-danger mt-6 flex gap-3">
@@ -200,12 +235,19 @@ export default function CheckoutClient({
         )}
 
         <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2">
-          <div>
+          <div className="sm:col-span-2">
             <label htmlFor="checkout-customerName" className="label">
               Full name
             </label>
             <input {...fieldProps("customerName")} type="text" autoComplete="name" required />
             {fieldError("customerName")}
+          </div>
+          <div>
+            <label htmlFor="checkout-customerEmail" className="label">
+              Email
+            </label>
+            <input {...fieldProps("customerEmail")} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" required />
+            {fieldError("customerEmail")}
           </div>
           <div>
             <label htmlFor="checkout-customerPhone" className="label">
@@ -236,6 +278,14 @@ export default function CheckoutClient({
           </div>
         </div>
 
+        {chargesShipping && (
+          <ShippingPicker
+            shipping={shipping}
+            error={errors.shipping}
+            onChange={() => setErrors((prev) => (prev.shipping ? { ...prev, shipping: "" } : prev))}
+          />
+        )}
+
         <div className="mt-10 border-t border-line pt-8">
           <h2 className="display text-3xl">Payment</h2>
           <p className="mt-2 text-sm text-muted">
@@ -263,7 +313,7 @@ export default function CheckoutClient({
               Placing order…
             </>
           ) : (
-            `Place Order · ${formatRupiah(subtotal)}`
+            `Place Order · ${formatRupiah(total)}`
           )}
         </button>
         <p className="mt-3 text-[13px] text-muted">By placing your order you agree to pay the total shown via one of the methods above.</p>
@@ -289,9 +339,15 @@ export default function CheckoutClient({
               <dt className="text-muted">Subtotal</dt>
               <dd className="text-ink tabular-nums">{formatRupiah(subtotal)}</dd>
             </div>
+            {chargesShipping && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">Shipping</dt>
+                <dd className="text-ink tabular-nums">{shipping.choice ? formatRupiah(shipping.choice.cost) : "Choose a delivery option"}</dd>
+              </div>
+            )}
             <div className="flex justify-between border-t border-line pt-3 text-base font-medium">
               <dt>Total to pay</dt>
-              <dd className="tabular-nums">{formatRupiah(subtotal)}</dd>
+              <dd className="tabular-nums">{formatRupiah(total)}</dd>
             </div>
           </dl>
           <p className="mt-3 text-[12px] text-muted">Prices and stock are re-checked when you place your order.</p>

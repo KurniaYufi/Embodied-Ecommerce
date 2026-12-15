@@ -23,9 +23,14 @@ type Order = {
   number: string;
   customerName: string;
   customerPhone: string;
+  customerEmail: string | null;
   shippingAddress: string;
   notes: string | null;
   subtotal: number;
+  shippingCost: number;
+  shippingCourier: string | null;
+  shippingEtd: string | null;
+  shippingArea: string | null;
   status: string;
   paymentProofPath: string | null;
   createdAt: string;
@@ -152,7 +157,7 @@ export default function TransactionsManager({
                 <tr key={order.id} className="border-b border-neutral-100 dark:border-neutral-800">
                   <td className="px-4 py-3">{order.number}</td>
                   <td className="px-4 py-3">{order.customerName}</td>
-                  <td className="px-4 py-3">{formatRupiah(order.subtotal)}</td>
+                  <td className="px-4 py-3">{formatRupiah(order.subtotal + order.shippingCost)}</td>
                   <td className="px-4 py-3">
                     <span className={`px-1.5 py-0.5 text-[10px] uppercase ${STATUS_BADGE_CLASS[order.status]}`}>
                       {STATUS_OPTIONS.find((s) => s.value === order.status)?.label}
@@ -215,7 +220,9 @@ export default function TransactionsManager({
               <h4 className="text-[11px] uppercase tracking-wider text-neutral-500">Customer</h4>
               <p className="mt-1 text-sm">{viewing.customerName}</p>
               <p className="text-sm text-neutral-600">{viewing.customerPhone}</p>
+              {viewing.customerEmail && <p className="text-sm text-neutral-600">{viewing.customerEmail}</p>}
               <p className="text-sm text-neutral-600">{viewing.shippingAddress}</p>
+              {viewing.shippingArea && <p className="text-sm text-neutral-600">Delivery area: {viewing.shippingArea}</p>}
               {viewing.notes && <p className="text-sm text-neutral-500">Notes: {viewing.notes}</p>}
             </div>
 
@@ -240,6 +247,21 @@ export default function TransactionsManager({
                   <span>Subtotal</span>
                   <span>{formatRupiah(viewing.subtotal)}</span>
                 </div>
+                {viewing.shippingCourier && (
+                  <>
+                    <div className="flex justify-between gap-4 text-sm">
+                      <span>
+                        Shipping: {viewing.shippingCourier}
+                        {viewing.shippingEtd && ` (${viewing.shippingEtd})`}
+                      </span>
+                      <span>{formatRupiah(viewing.shippingCost)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm font-medium">
+                      <span>Total</span>
+                      <span>{formatRupiah(viewing.subtotal + viewing.shippingCost)}</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 

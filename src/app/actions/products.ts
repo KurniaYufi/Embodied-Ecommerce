@@ -26,6 +26,8 @@ export async function saveProduct(formData: FormData): Promise<ActionResult> {
   const description = String(formData.get("description") ?? "").trim();
   const price = Number(formData.get("price"));
   const stock = Number(formData.get("stock"));
+  const weightRaw = String(formData.get("weight") ?? "").trim();
+  const weight = weightRaw === "" ? null : Number(weightRaw);
   const gradient = String(formData.get("gradient") ?? "");
   const isBestseller = formData.get("isBestseller") === "1";
   const isNew = formData.get("isNew") === "1";
@@ -37,6 +39,9 @@ export async function saveProduct(formData: FormData): Promise<ActionResult> {
   if (!description) return { success: false, error: "Description is required." };
   if (!Number.isFinite(price) || price < 0) return { success: false, error: "Price must be a positive number." };
   if (!Number.isFinite(stock) || stock < 0) return { success: false, error: "Stock must be a positive number." };
+  if (weight !== null && (!Number.isInteger(weight) || weight < 1 || weight > 50_000)) {
+    return { success: false, error: "Weight must be a whole number of grams, or empty." };
+  }
   if (!GRADIENTS[gradient]) return { success: false, error: "Please choose a valid backdrop tone." };
 
   const slug = slugify(name);
@@ -63,6 +68,7 @@ export async function saveProduct(formData: FormData): Promise<ActionResult> {
     description,
     price: Math.trunc(price),
     stock: Math.trunc(stock),
+    weight,
     gradient,
     image,
     isBestseller,

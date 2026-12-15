@@ -45,6 +45,7 @@ export default function SiteFooter() {
           <FooterLinks
             title="Help"
             links={[
+              { label: "Track Order", href: "/track-order" },
               { label: "Sizing Guide", href: "/help#sizing" },
               { label: "Shipping", href: "/help#shipping" },
               { label: "Returns", href: "/help#returns" },

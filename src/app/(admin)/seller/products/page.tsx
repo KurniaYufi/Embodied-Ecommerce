@@ -33,6 +33,7 @@ export default async function SellerProductsPage({
           description: p.description,
           price: p.price,
           stock: p.stock,
+          weight: p.weight,
           gradient: p.gradient,
           image: p.image,
           isBestseller: p.isBestseller,

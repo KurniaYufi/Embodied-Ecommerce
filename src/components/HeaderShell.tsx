@@ -2,10 +2,11 @@
 
 import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
+import { getHeroTone, getServerHeroTone, subscribeHeroTone, type HeroTone } from "@/lib/heroTone";
 
 const SCROLL_THRESHOLD = 8;
-/** Pages that open with a dark, full-width photo behind the header. */
-const PHOTO_HEADER_PATHS = ["/", "/about"];
+/** Pages that open with a full-width photo behind the header, and the tone of the first photo. */
+const PHOTO_HEADER_PATHS: Record<string, HeroTone> = { "/": "light", "/about": "dark" };
 
 function subscribe(callback: () => void) {
   window.addEventListener("scroll", callback, { passive: true });
@@ -16,22 +17,25 @@ const getServerScrolled = () => false;
 
 /**
  * Sticky header that stays transparent at the top of the page and gains its background once the
- * page is scrolled. On pages that open with a photo it sits over that photo, so it switches to light
- * text (`data-tone="light"`) until the background appears.
+ * page is scrolled. On pages that open with a photo it sits over that photo, so until the background
+ * appears it uses light text on dark photos (`data-tone="light"`) and dark text on light ones
+ * (`data-tone="on-paper"`, also in dark mode).
  */
 export default function HeaderShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const scrolled = useSyncExternalStore(subscribe, getScrolled, getServerScrolled);
-  const overHero = PHOTO_HEADER_PATHS.includes(pathname) && !scrolled;
+  const slideTone = useSyncExternalStore(subscribeHeroTone, getHeroTone, getServerHeroTone);
+  const firstTone = PHOTO_HEADER_PATHS[pathname];
+  const photo = firstTone && !scrolled ? (slideTone ?? firstTone) : null;
 
   return (
     <header
-      data-tone={overHero ? "light" : "default"}
+      data-tone={photo === "dark" ? "light" : photo === "light" ? "on-paper" : "default"}
       data-scrolled={scrolled || undefined}
       className={`group/header sticky top-0 z-40 border-b transition-[background-color,border-color,color] duration-300 ${
         scrolled
           ? "border-line bg-paper text-ink"
-          : `border-transparent bg-transparent ${overHero ? "text-white" : "text-ink"}`
+          : `border-transparent bg-transparent ${photo === "dark" ? "text-white" : "text-ink"}`
       }`}
     >
       {children}

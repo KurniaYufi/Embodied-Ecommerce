@@ -1,10 +1,19 @@
 "use server";
 
 import { z } from "zod";
+import { after } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { generateAccessToken, generateOrderNumber } from "@/lib/orderCode";
 import { MAX_QTY_PER_LINE, cartLineKey } from "@/lib/cart";
+import { formatRupiah } from "@/lib/format";
+import { isEmailEnabled, sendEmail, siteUrl } from "@/lib/mailer";
+import { PAYMENT_TIMEOUT_MINUTES } from "@/lib/orders";
+import { resolveShipping } from "@/lib/shipping";
+
+const HOUR_MS = 60 * 60 * 1000;
+/** Anyone can order without an account, so cap how many orders one contact can place. */
+const MAX_ORDERS_PER_CONTACT_PER_HOUR = 5;
 
 // Only the product id, size and quantity are trusted from the browser. Name, price and imagery
 // are always re-read from the database so a tampered cart cannot change what is charged.
@@ -14,8 +23,14 @@ const cartItemSchema = z.object({
   qty: z.number().int(),
 });
 
+const shippingSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("live"), areaId: z.number().int().positive(), optionId: z.string().max(100), cost: z.number().int() }),
+  z.object({ type: z.literal("fallback"), province: z.string().max(60), cost: z.number().int() }),
+]);
+
 const checkoutSchema = z.object({
   customerName: z.string().trim().min(1, "Full name is required.").max(255),
+  customerEmail: z.string().trim().toLowerCase().email("Enter a valid email address.").max(255),
   customerPhone: z
     .string()
     .trim()
@@ -25,6 +40,7 @@ const checkoutSchema = z.object({
   shippingAddress: z.string().trim().min(10, "Please enter your full shipping address.").max(1000),
   notes: z.string().trim().max(500).optional().nullable(),
   items: z.array(cartItemSchema),
+  shipping: shippingSchema.nullish(),
 });
 
 export type CheckoutResult =
@@ -35,15 +51,11 @@ export type CheckoutResult =
       fieldErrors?: Record<string, string>;
       /** Cart lines that could not be ordered, keyed by `${id}:${size}`. */
       itemErrors?: Record<string, string>;
-      needsLogin?: boolean;
+      /** Courier rates are down: let the customer pick a province instead. */
+      shippingFallback?: boolean;
     };
 
 export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
-  const session = await auth();
-  if (!session?.user) {
-    return { success: false, error: "Please log in to complete your order.", needsLogin: true };
-  }
-
   const parsed = checkoutSchema.safeParse(input);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -54,9 +66,16 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
     return { success: false, error: "Please check the highlighted fields.", fieldErrors };
   }
 
-  const { customerName, customerPhone, shippingAddress, notes, items } = parsed.data;
+  const { customerName, customerEmail, customerPhone, shippingAddress, notes, items } = parsed.data;
   if (items.length === 0) {
     return { success: false, error: "Your bag is empty." };
+  }
+
+  const recentOrders = await prisma.order.count({
+    where: { createdAt: { gte: new Date(Date.now() - HOUR_MS) }, OR: [{ customerEmail }, { customerPhone }] },
+  });
+  if (recentOrders >= MAX_ORDERS_PER_CONTACT_PER_HOUR) {
+    return { success: false, error: "You've placed several orders already. Please try again in an hour or contact us." };
   }
 
   const ids = [...new Set(items.map((i) => i.id).filter((id): id is number => id !== null))];
@@ -137,19 +156,46 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
     };
   }
 
+  const shipping = await resolveShipping(
+    parsed.data.shipping ?? null,
+    lineItems.map((item) => ({ id: item.productId, qty: item.quantity })),
+  );
+  if (!shipping.ok) {
+    return {
+      success: false,
+      error: shipping.error,
+      fieldErrors: { shipping: shipping.error },
+      shippingFallback: shipping.useFallback,
+    };
+  }
+
+  const session = await auth();
   const order = await prisma.order.create({
     data: {
-      userId: Number(session.user.id),
+      userId: session?.user ? Number(session.user.id) : null,
       number: generateOrderNumber(),
       accessToken: generateAccessToken(),
       customerName,
+      customerEmail,
       customerPhone,
       shippingAddress,
       notes: notes || null,
       subtotal,
+      ...shipping.data,
       items: { create: lineItems },
     },
   });
+
+  // The order exists already, so a mail problem must not fail the checkout.
+  if (isEmailEnabled()) {
+    after(() =>
+      sendEmail({
+        to: customerEmail,
+        subject: `Your Embodied order ${order.number}`,
+        text: `Thank you for your order, ${customerName}.\n\nOrder number: ${order.number}\nTotal: ${formatRupiah(order.subtotal + order.shippingCost)}\n\nPay within ${PAYMENT_TIMEOUT_MINUTES} minutes and follow your order here:\n${siteUrl()}/orders/${order.accessToken}\n\nKeep this link private. Anyone who has it can see your order.`,
+      }).catch((error) => console.error("Could not send order email", error)),
+    );
+  }
 
   return { success: true, accessToken: order.accessToken };
 }

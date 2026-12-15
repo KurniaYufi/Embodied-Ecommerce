@@ -10,6 +10,7 @@ import SectionHeading from "@/components/SectionHeading";
 import { ArrowRightIcon } from "@/components/Icons";
 
 const HERO_SLIDES: HeroSlide[] = [
+  { desktop: "/images/hero-letter-desktop.jpg", mobile: "/images/hero-letter-mobile.jpg", tone: "light" },
   { desktop: "/images/hero-1-desktop.jpg", mobile: "/images/hero-1-mobile.jpg" },
   { desktop: "/images/hero-3-desktop.jpg", mobile: "/images/hero-3-mobile.jpg" },
   { desktop: "/images/hero-4-desktop.jpg", mobile: "/images/hero-4-mobile.jpg" },
@@ -40,12 +41,12 @@ export default async function HomePage() {
       {/* Hero */}
       <HeroSlider slides={HERO_SLIDES}>
         <h1 className="sr-only">Embodied: Feel like yourself</h1>
-        <div className="container-wide flex min-h-[min(92svh,56rem)] flex-col justify-end pt-48 pb-10">
+        <div className="container-wide flex min-h-[min(92svh,56rem)] flex-col justify-end pt-48 pb-20">
           <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Link href="/collection" className="btn btn-on-dark">
+            <Link href="/collection" className="btn btn-on-dark group-data-[tone=on-paper]/hero:bg-ink group-data-[tone=on-paper]/hero:text-paper group-data-[tone=on-paper]/hero:hover:bg-ink-soft">
               Shop the Collection
             </Link>
-            <Link href="/collection?category=new" className="btn btn-outline-on-dark">
+            <Link href="/collection?category=new" className="btn btn-outline-on-dark group-data-[tone=on-paper]/hero:border-ink group-data-[tone=on-paper]/hero:text-ink group-data-[tone=on-paper]/hero:hover:bg-ink group-data-[tone=on-paper]/hero:hover:text-paper">
               New Arrivals
             </Link>
           </div>

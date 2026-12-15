@@ -85,6 +85,8 @@ model Product {
   price        Int
   gradient     String
   stock        Int      @default(0)
+  /// Packed weight in grams, used for courier rates. Empty = use the shop default.
+  weight       Int?
   image        String?
   /// Extra photos shown after the main image on the product page.
   images       String[] @default([])
@@ -122,9 +124,17 @@ model Order {
   accessToken             String        @unique @map("access_token")
   customerName            String        @map("customer_name")
   customerPhone           String        @map("customer_phone")
+  /// Lowercased. Empty on orders placed before guest checkout existed.
+  customerEmail           String?       @map("customer_email")
   shippingAddress         String        @map("shipping_address")
   notes                   String?
+  /// Products only. What the customer pays is subtotal + shippingCost.
   subtotal                Int
+  shippingCost            Int           @default(0) @map("shipping_cost")
+  shippingCourier         String?       @map("shipping_courier")
+  shippingEtd             String?       @map("shipping_etd")
+  /// The area the rate was calculated for, to compare with the typed address.
+  shippingArea            String?       @map("shipping_area")
   status                  OrderStatus   @default(pending_payment)
   paymentMethodId         Int?          @map("payment_method_id")
   paymentProofPath        String?       @map("payment_proof_path")
@@ -137,6 +147,7 @@ model Order {
   items         OrderItem[]
   reviews       Review[]
 
+  @@index([customerEmail])
   @@map("orders")
 }
 
@@ -214,4 +225,30 @@ model EmailVerificationCode {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("email_verification_codes")
+}
+
+/// Single row (id 1) edited on the admin Shipping page.
+model ShippingSetting {
+  id            Int      @id @default(1)
+  enabled       Boolean  @default(false)
+  originId      Int?     @map("origin_id")
+  originLabel   String?  @map("origin_label")
+  couriers      String[] @default([])
+  defaultWeight Int      @map("default_weight")
+  /// Used for provinces without their own rate in fallbackRates.
+  fallbackRate  Int      @map("fallback_rate")
+  /// { "Jawa Barat": 12000, ... }
+  fallbackRates Json     @default("{}") @map("fallback_rates")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("shipping_settings")
+}
+
+/// Saved RajaOngkir answers. The free plan only allows 100 requests a day.
+model ShippingCache {
+  key       String   @id
+  data      Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("shipping_cache")
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import Image from "next/image";
+import { getImageProps } from "next/image";
+import { setHeroTone, type HeroTone } from "@/lib/heroTone";
 
 const INTERVAL_MS = 5000;
 /** Keep in sync with the hero-slide animation duration in globals.css. */
@@ -15,7 +16,8 @@ function subscribeReducedMotion(callback: () => void) {
   return () => query.removeEventListener("change", callback);
 }
 
-export type HeroSlide = { desktop: string; mobile: string };
+/** `tone` describes the photo: text on a "light" one turns dark. Defaults to "dark". */
+export type HeroSlide = { desktop: string; mobile: string; tone?: HeroTone };
 
 type SlideState = { index: number; prev: number | null; direction: "next" | "prev" };
 
@@ -54,10 +56,15 @@ export default function HeroSlider({ slides, children }: { slides: HeroSlide[]; 
     return () => window.clearInterval(timer);
   }, [autoplay, next, state.index]);
 
+  const tone = slides[state.index].tone ?? "dark";
+  useEffect(() => setHeroTone(tone), [tone]);
+  useEffect(() => () => setHeroTone(null), []);
+
   return (
     <section
+      data-tone={tone === "light" ? "on-paper" : "light"}
       aria-label="Campaign photos"
-      className="relative isolate -mt-[calc(4rem+1px)] overflow-hidden bg-neutral-950 text-white lg:-mt-[calc(4.5rem+1px)]"
+      className="group/hero relative isolate -mt-[calc(4rem+1px)] overflow-hidden bg-neutral-950 text-white lg:-mt-[calc(4.5rem+1px)]"
       onTouchStart={(e) => {
         touchX.current = e.touches[0].clientX;
       }}
@@ -74,20 +81,46 @@ export default function HeroSlider({ slides, children }: { slides: HeroSlide[]; 
         const leaving = i === state.prev;
         const motion =
           state.prev === null ? "" : active ? `hero-slide-in-${state.direction}` : leaving ? `hero-slide-out-${state.direction}` : "";
-        // Both crops stay lazy so the browser only downloads the one that is displayed.
-        const loading = i === 0 ? ({ fetchPriority: "high" } as const) : {};
+        // The browser picks one crop, so only the displayed one is downloaded. The first slide loads right away.
+        const loading = i === 0 ? ({ loading: "eager", fetchPriority: "high" } as const) : ({ loading: "lazy" } as const);
+        const common = { alt: "", fill: true, sizes: "100vw", ...loading };
+        const desktop = getImageProps({ ...common, src: slide.desktop }).props;
+        const mobile = getImageProps({ ...common, src: slide.mobile }).props;
         return (
-          <div key={slide.desktop} aria-hidden className={`absolute inset-0 -z-20 ${motion} ${active || leaving ? "" : "invisible"}`}>
-            <Image src={slide.mobile} alt="" fill sizes="100vw" className="object-cover object-center lg:hidden" {...loading} />
-            <Image src={slide.desktop} alt="" fill sizes="100vw" className="hidden object-cover object-center lg:block" {...loading} />
+          <div key={slide.desktop} aria-hidden className={`absolute inset-0 -z-20 ${slide.tone === "light" ? "bg-[#eecab6]" : ""} ${motion} ${active || leaving ? "" : "invisible"}`}>
+            <picture>
+              <source media="(min-width: 64rem)" srcSet={desktop.srcSet} sizes="100vw" />
+              <img {...mobile} alt="" className="object-cover object-center" />
+            </picture>
           </div>
         );
       })}
       {/* Keep the transparent header and the buttons legible over the photos. */}
-      <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-black/55 to-transparent" />
-      <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-64 bg-gradient-to-t from-black/55 to-transparent" />
+      <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-black/55 to-transparent transition-opacity duration-700 group-data-[tone=on-paper]/hero:opacity-0" />
+      <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-64 bg-gradient-to-t from-black/55 to-transparent transition-opacity duration-700 group-data-[tone=on-paper]/hero:opacity-0" />
 
       {children}
+
+      {count > 1 && (
+        <div className="absolute inset-x-0 bottom-6 flex justify-center">
+          {slides.map((slide, i) => (
+            <button
+              key={slide.desktop}
+              type="button"
+              onClick={() => go(() => i, i > state.index ? "next" : "prev")}
+              aria-label={`Show photo ${i + 1} of ${count}`}
+              aria-current={i === state.index || undefined}
+              className="group/dash px-1 py-3"
+            >
+              <span
+                className={`block h-0.5 w-9 bg-current transition-opacity duration-500 ${
+                  i === state.index ? "opacity-100" : "opacity-40 group-hover/dash:opacity-70"
+                } group-data-[tone=on-paper]/hero:text-ink`}
+              />
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

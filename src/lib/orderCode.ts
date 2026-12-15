@@ -1,6 +1,7 @@
 import crypto from "crypto";
 
-const UPPER_ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+/** No 0/O or 1/I: customers type order numbers by hand on the Track Order page. */
+const ORDER_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
 function randomFrom(chars: string, length: number): string {
@@ -16,7 +17,7 @@ export function generateOrderNumber(): string {
   const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(
     now.getDate()
   ).padStart(2, "0")}`;
-  return `ORD-${ymd}-${randomFrom(UPPER_ALNUM, 4)}`;
+  return `ORD-${ymd}-${randomFrom(ORDER_CHARS, 6)}`;
 }
 
 export function generateAccessToken(): string {

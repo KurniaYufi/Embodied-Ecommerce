@@ -10,6 +10,7 @@ import ProductImage from "@/components/ProductImage";
 import PaymentCountdown from "@/components/PaymentCountdown";
 import PaymentProofUpload from "@/components/PaymentProofUpload";
 import ReviewStarForm from "@/components/ReviewStarForm";
+import SaveOrderCard from "@/components/SaveOrderCard";
 import OrderTracker from "@/components/OrderTracker";
 import CheckoutSteps from "@/components/CheckoutSteps";
 import { CheckIcon } from "@/components/Icons";
@@ -58,6 +59,7 @@ export default async function OrderStatusPage({
       })
     : [];
 
+  const total = order.subtotal + order.shippingCost;
   const uniqueItems = Array.from(new Map(order.items.map((i) => [i.productId, i])).values()).filter((i) => i.productId !== null);
   const itemCount = order.items.reduce((sum, i) => sum + i.quantity, 0);
   const placedAt = order.createdAt.toLocaleString("en-GB", {
@@ -78,7 +80,13 @@ export default async function OrderStatusPage({
           <CheckIcon className="mt-0.5 h-5 w-5 shrink-0" />
           <div>
             <p className="font-medium">Thank you! Your order has been placed.</p>
-            <p className="mt-0.5">Complete the payment below to confirm it. Bookmark this page to check your order status later.</p>
+            <p className="mt-0.5">
+              Complete the payment below to confirm it. To check on it later, bookmark this page or use{" "}
+              <Link href="/track-order" className="underline underline-offset-2">
+                Track Order
+              </Link>{" "}
+              with your order number and phone number.
+            </p>
           </div>
         </div>
       )}
@@ -126,9 +134,23 @@ export default async function OrderStatusPage({
                 </li>
               ))}
             </ul>
-            <dl className="mt-4 flex items-center justify-between text-base font-medium">
-              <dt>Total</dt>
-              <dd className="tabular-nums">{formatRupiah(order.subtotal)}</dd>
+            <dl className="mt-4 space-y-2 text-sm">
+              {order.shippingCourier && (
+                <>
+                  <div className="flex justify-between">
+                    <dt className="text-muted">Subtotal</dt>
+                    <dd className="tabular-nums">{formatRupiah(order.subtotal)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted">Shipping · {order.shippingCourier}</dt>
+                    <dd className="tabular-nums">{formatRupiah(order.shippingCost)}</dd>
+                  </div>
+                </>
+              )}
+              <div className="flex items-center justify-between text-base font-medium">
+                <dt>Total</dt>
+                <dd className="tabular-nums">{formatRupiah(total)}</dd>
+              </div>
             </dl>
           </section>
 
@@ -159,8 +181,16 @@ export default async function OrderStatusPage({
             <address className="mt-3 space-y-1 text-sm text-ink-soft not-italic">
               <p className="font-medium text-ink">{order.customerName}</p>
               <p>{order.customerPhone}</p>
+              {order.customerEmail && <p>{order.customerEmail}</p>}
               <p className="whitespace-pre-line">{order.shippingAddress}</p>
+              {order.shippingArea && <p>{order.shippingArea}</p>}
             </address>
+            {order.shippingCourier && (
+              <p className="mt-3 border-t border-line pt-3 text-sm text-muted">
+                {order.shippingCourier}
+                {order.shippingEtd && ` · Estimated ${order.shippingEtd}`}
+              </p>
+            )}
             {order.notes && <p className="mt-3 border-t border-line pt-3 text-sm text-muted">Notes: {order.notes}</p>}
           </section>
         </div>
@@ -173,7 +203,7 @@ export default async function OrderStatusPage({
               <PaymentProofUpload
                 token={token}
                 paymentMethods={paymentMethods}
-                subtotal={order.subtotal}
+                total={total}
                 hasExistingProof={!!order.paymentProofPath}
                 currentMethodName={order.paymentMethod?.name ?? null}
               />
@@ -183,7 +213,7 @@ export default async function OrderStatusPage({
                 <dl className="mt-4 space-y-2">
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted">Amount</dt>
-                    <dd className="tabular-nums">{formatRupiah(order.subtotal)}</dd>
+                    <dd className="tabular-nums">{formatRupiah(total)}</dd>
                   </div>
                   {order.paymentMethod && (
                     <div className="flex justify-between gap-4">
@@ -198,6 +228,8 @@ export default async function OrderStatusPage({
                 </dl>
               </div>
             )}
+
+            {order.userId === null && <SaveOrderCard token={token} isLoggedIn={!!session?.user} />}
 
             <div className="text-sm text-muted">
               Questions about this order?{" "}

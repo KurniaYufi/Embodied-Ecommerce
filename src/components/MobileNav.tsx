@@ -63,7 +63,10 @@ export default function MobileNav({ links, user }: { links: NavItem[]; user: Hea
               </Link>
             </div>
           )}
-          <Link href="/help" onClick={close} className="mt-6 block text-sm text-muted hover:text-ink">
+          <Link href="/track-order" onClick={close} className="mt-6 block text-sm text-muted hover:text-ink">
+            Track order
+          </Link>
+          <Link href="/help" onClick={close} className="mt-3 block text-sm text-muted hover:text-ink">
             Help &amp; contact
           </Link>
         </div>

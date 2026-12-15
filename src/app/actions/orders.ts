@@ -1,12 +1,57 @@
 "use server";
 
+import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { cancelDueToExpiredPayment } from "@/lib/orders";
+import { normalizePhone } from "@/lib/phone";
 import { deleteUpload, saveUpload } from "@/lib/uploads";
 
 export type ActionResult = { success: true } | { success: false; error: string };
+
+const trackSchema = z.object({
+  number: z.string().trim().toUpperCase().min(1, "Enter your order number.").max(40),
+  phone: z.string().trim().min(1, "Enter your phone number.").max(30),
+});
+
+export type TrackResult = { success: true; accessToken: string } | { success: false; error: string; fieldErrors?: Record<string, string> };
+
+/** Finds an order for someone without an account. Both details must match, and a miss never says which one was wrong. */
+export async function trackOrder(input: unknown): Promise<TrackResult> {
+  const parsed = trackSchema.safeParse(input);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
+    return { success: false, error: "Please check the highlighted fields.", fieldErrors };
+  }
+
+  const phone = normalizePhone(parsed.data.phone);
+  const order = await prisma.order.findUnique({
+    where: { number: parsed.data.number },
+    select: { accessToken: true, customerPhone: true },
+  });
+  if (!order || !phone || normalizePhone(order.customerPhone) !== phone) {
+    return { success: false, error: "We couldn't find an order with those details. Please check your order number and phone number." };
+  }
+  return { success: true, accessToken: order.accessToken };
+}
+
+/** Saves a guest order to the signed-in account. Holding the private order link is the proof of ownership. */
+export async function claimOrder(token: string): Promise<ActionResult> {
+  const session = await auth();
+  if (!session?.user) return { success: false, error: "Please log in first." };
+
+  const claimed = await prisma.order.updateMany({
+    where: { accessToken: String(token), userId: null },
+    data: { userId: Number(session.user.id) },
+  });
+  if (claimed.count === 0) return { success: false, error: "This order is already saved to an account." };
+
+  revalidatePath(`/orders/${token}`);
+  revalidatePath("/account/orders");
+  return { success: true };
+}
 
 const ALLOWED_PROOF_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 

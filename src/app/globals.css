@@ -176,6 +176,13 @@ section[id] {
   .icon-btn {
     @apply relative inline-flex h-10 w-10 items-center justify-center rounded-full transition-[background-color] duration-200 hover:bg-ink/5;
   }
+  /* Sits on the light letter slide, which looks the same in both themes. */
+  [data-tone="on-paper"] {
+    --paper: #fafbf5;
+    --ink: #262626;
+    --ink-soft: #4d403a;
+    --muted: #4d403a;
+  }
   [data-tone="light"] .icon-btn:hover {
     @apply bg-white/10;
   }

@@ -45,6 +45,10 @@ export async function confirmVerificationCode(email: string, code: string): Prom
   const matched = await prisma.emailVerificationCode.deleteMany({ where: { email, codeHash: hashSecret(`${email}:${code}`) } });
   if (matched.count === 0) return false;
 
-  await prisma.user.updateMany({ where: { email }, data: { emailVerifiedAt: new Date() } });
+  const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (!user) return false;
+  await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
+  // The inbox is proven, so earlier guest orders placed with it can join the account.
+  await prisma.order.updateMany({ where: { userId: null, customerEmail: email.toLowerCase() }, data: { userId: user.id } });
   return true;
 }

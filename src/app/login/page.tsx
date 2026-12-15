@@ -13,7 +13,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <AuthShell
       title="Welcome back"
-      description={fromCheckout ? "Log in to complete your order. Your bag is saved." : "Log in to your account to see your orders."}
+      description={fromCheckout ? "Log in to use your account for this order. Your bag is saved." : "Log in to your account to see your orders."}
     >
       <LoginForm redirectTo={redirectTo} />
     </AuthShell>

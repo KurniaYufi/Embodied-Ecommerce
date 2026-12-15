@@ -76,7 +76,7 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
                     </div>
                     <div className="flex items-center justify-between gap-4 sm:justify-end">
                       <span className={`badge ${STATUS_BADGE_CLASS[order.status]}`}>{STATUS_LABELS[order.status]}</span>
-                      <span className="text-[15px] font-medium tabular-nums">{formatRupiah(order.subtotal)}</span>
+                      <span className="text-[15px] font-medium tabular-nums">{formatRupiah(order.subtotal + order.shippingCost)}</span>
                       <ChevronRightIcon className="hidden h-4 w-4 text-muted transition-transform group-hover:translate-x-0.5 sm:block" />
                     </div>
                   </Link>

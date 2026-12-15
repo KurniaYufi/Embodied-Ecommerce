@@ -17,6 +17,7 @@ type Product = {
   description: string;
   price: number;
   stock: number;
+  weight: number | null;
   gradient: string;
   image: string | null;
   isBestseller: boolean;
@@ -34,6 +35,7 @@ const EMPTY_FORM = {
   description: "",
   price: "",
   stock: "0",
+  weight: "",
   gradient: Object.keys(GRADIENTS)[0],
   isBestseller: false,
   isNew: false,
@@ -89,6 +91,7 @@ export default function ProductsManager({
       description: product.description,
       price: String(product.price),
       stock: String(product.stock),
+      weight: product.weight ? String(product.weight) : "",
       gradient: product.gradient,
       isBestseller: product.isBestseller,
       isNew: product.isNew,
@@ -118,6 +121,7 @@ export default function ProductsManager({
     formData.set("description", form.description);
     formData.set("price", form.price);
     formData.set("stock", form.stock);
+    formData.set("weight", form.weight);
     formData.set("gradient", form.gradient);
     formData.set("isBestseller", form.isBestseller ? "1" : "0");
     formData.set("isNew", form.isNew ? "1" : "0");
@@ -258,7 +262,7 @@ export default function ProductsManager({
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="text-[11px] uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Price (Rp)</label>
               <input
@@ -278,6 +282,21 @@ export default function ProductsManager({
                 min={0}
                 value={form.stock}
                 onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
+                className="mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
+              />
+            </div>
+            <div>
+              <label htmlFor="product-weight" className="text-[11px] uppercase tracking-wider text-neutral-700 dark:text-neutral-300">
+                Packed weight (gram)
+              </label>
+              <input
+                id="product-weight"
+                type="number"
+                min={1}
+                max={50000}
+                placeholder="Shop default"
+                value={form.weight}
+                onChange={(e) => setForm((f) => ({ ...f, weight: e.target.value }))}
                 className="mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
               />
             </div>

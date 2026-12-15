@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 
 const ADMIN_PREFIXES = ["/dashboard", "/seller"];
-const AUTH_PREFIXES = ["/checkout", "/account", "/settings"];
+const AUTH_PREFIXES = ["/account", "/settings"];
 const GUEST_ONLY = ["/login", "/register"];
 
 export default auth((req) => {
@@ -40,7 +40,6 @@ export const config = {
   matcher: [
     "/dashboard/:path*",
     "/seller/:path*",
-    "/checkout/:path*",
     "/account/:path*",
     "/settings/:path*",
     "/login",
