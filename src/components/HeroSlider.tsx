@@ -16,8 +16,8 @@ function subscribeReducedMotion(callback: () => void) {
   return () => query.removeEventListener("change", callback);
 }
 
-/** `tone` describes the photo: text on a "light" one turns dark. Defaults to "dark". */
-export type HeroSlide = { desktop: string; mobile: string; tone?: HeroTone };
+/** `tone` describes the photo: text on a "light" one turns dark. Without a `mobile` photo, phones show the desktop one. */
+export type HeroSlide = { desktop: string; mobile: string; tone: HeroTone };
 
 type SlideState = { index: number; prev: number | null; direction: "next" | "prev" };
 
@@ -56,7 +56,7 @@ export default function HeroSlider({ slides, children }: { slides: HeroSlide[]; 
     return () => window.clearInterval(timer);
   }, [autoplay, next, state.index]);
 
-  const tone = slides[state.index].tone ?? "dark";
+  const tone = slides[state.index]?.tone ?? "dark";
   useEffect(() => setHeroTone(tone), [tone]);
   useEffect(() => () => setHeroTone(null), []);
 
@@ -85,9 +85,9 @@ export default function HeroSlider({ slides, children }: { slides: HeroSlide[]; 
         const loading = i === 0 ? ({ loading: "eager", fetchPriority: "high" } as const) : ({ loading: "lazy" } as const);
         const common = { alt: "", fill: true, sizes: "100vw", ...loading };
         const desktop = getImageProps({ ...common, src: slide.desktop }).props;
-        const mobile = getImageProps({ ...common, src: slide.mobile }).props;
+        const mobile = getImageProps({ ...common, src: slide.mobile || slide.desktop }).props;
         return (
-          <div key={slide.desktop} aria-hidden className={`absolute inset-0 -z-20 ${slide.tone === "light" ? "bg-[#eecab6]" : ""} ${motion} ${active || leaving ? "" : "invisible"}`}>
+          <div key={i} aria-hidden className={`absolute inset-0 -z-20 ${slide.tone === "light" ? "bg-sunken" : ""} ${motion} ${active || leaving ? "" : "invisible"}`}>
             <picture>
               <source media="(min-width: 64rem)" srcSet={desktop.srcSet} sizes="100vw" />
               <img {...mobile} alt="" className="object-cover object-center" />
@@ -102,10 +102,10 @@ export default function HeroSlider({ slides, children }: { slides: HeroSlide[]; 
       {children}
 
       {count > 1 && (
-        <div className="absolute inset-x-0 bottom-6 flex justify-center">
-          {slides.map((slide, i) => (
+        <div className="absolute inset-x-0 bottom-1.5 flex justify-center">
+          {slides.map((_, i) => (
             <button
-              key={slide.desktop}
+              key={i}
               type="button"
               onClick={() => go(() => i, i > state.index ? "next" : "prev")}
               aria-label={`Show photo ${i + 1} of ${count}`}

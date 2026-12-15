@@ -8,13 +8,25 @@ import { useCartSync } from "@/contexts/useCartSync";
 import { useHydrated } from "@/lib/localStore";
 import { formatRupiah } from "@/lib/format";
 import { submitCheckout } from "@/app/actions/checkout";
-import type { ShippingMode } from "@/lib/shippingOptions";
-import CartLineItem from "./CartLineItem";
+import { PROVINCES, isPostalCode, parseArea, sameDistrict, type ShippingArea, type ShippingMode } from "@/lib/shippingOptions";
+import CheckoutSteps from "./CheckoutSteps";
+import CheckoutSummary from "./CheckoutSummary";
+import PaymentLogo from "./PaymentLogo";
 import ShippingPicker from "./ShippingPicker";
 import { useShipping } from "./useShipping";
 import { AlertIcon, BagIcon } from "./Icons";
 
-type Fields = { customerName: string; customerEmail: string; customerPhone: string; shippingAddress: string; notes: string };
+type Fields = {
+  customerEmail: string;
+  customerPhone: string;
+  customerName: string;
+  street: string;
+  postalCode: string;
+  district: string;
+  city: string;
+  province: string;
+  notes: string;
+};
 type PaymentMethodSummary = { id: number; name: string; type: string };
 
 const DRAFT_KEY = "embodied-checkout-draft";
@@ -27,14 +39,18 @@ function readDraft(): Partial<Fields> {
   }
 }
 
+/** Checked in the order of the form, because the first error gets the focus. */
 function validate(f: Fields): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (!f.customerName.trim()) errors.customerName = "Full name is required.";
   if (!/^\S+@\S+\.\S+$/.test(f.customerEmail.trim())) errors.customerEmail = "Enter a valid email address.";
   if (!f.customerPhone.trim()) errors.customerPhone = "Phone number is required.";
   else if (!/^\+?[0-9\s-]{8,20}$/.test(f.customerPhone.trim())) errors.customerPhone = "Enter a valid phone number (8–20 digits).";
-  if (!f.shippingAddress.trim()) errors.shippingAddress = "Shipping address is required.";
-  else if (f.shippingAddress.trim().length < 10) errors.shippingAddress = "Please enter your full shipping address.";
+  if (!f.customerName.trim()) errors.customerName = "Full name is required.";
+  if (f.street.trim().length < 5) errors.street = "Enter your street and house number.";
+  if (!isPostalCode(f.postalCode)) errors.postalCode = "Enter a 5-digit postal code.";
+  if (!f.district.trim()) errors.district = "District is required.";
+  if (!f.city.trim()) errors.city = "City is required.";
+  if (!f.province) errors.province = "Choose your province.";
   if (f.notes.length > 500) errors.notes = "Notes must be 500 characters or fewer.";
   return errors;
 }
@@ -54,29 +70,70 @@ export default function CheckoutClient({
   shippingMode: ShippingMode;
   fallbackRates: Record<string, number>;
 }) {
-  const { items, subtotal, count, clearCart } = useCart();
+  const { items, subtotal, clearCart } = useCart();
   const hydrated = useHydrated();
   const router = useRouter();
   useCartSync(true);
-  const shipping = useShipping(
-    shippingMode,
-    fallbackRates,
-    items.flatMap((i) => (i.id === null ? [] : [{ id: i.id, qty: i.qty }])),
-  );
-  const chargesShipping = shipping.mode !== "off";
-  const total = subtotal + (shipping.choice?.cost ?? 0);
-
   const [fields, setFields] = useState<Fields>({
     customerName: defaultName,
     customerEmail: defaultEmail,
     customerPhone: "",
-    shippingAddress: "",
+    street: "",
+    postalCode: "",
+    district: "",
+    city: "",
+    province: "",
     notes: "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [paymentId, setPaymentId] = useState<number | null>(paymentMethods[0]?.id ?? null);
+
+  const clearErrors = (...keys: string[]) =>
+    setErrors((prev) => (keys.some((key) => prev[key]) ? { ...prev, ...Object.fromEntries(keys.map((key) => [key, ""])) } : prev));
+
+  /** A postal code settles the city and province, and the district when it only has one. */
+  const fillFromPostalCode = (areas: ShippingArea[]) => {
+    const found = areas.flatMap((area) => parseArea(area.label) ?? []);
+    if (found.length === 0) return;
+    const only = (values: (string | null)[]) => (new Set(values).size === 1 ? values[0] : null);
+    const district = only(found.map((area) => area.district));
+    const city = only(found.map((area) => area.city));
+    const province = only(found.map((area) => area.province));
+    setFields((f) => ({
+      ...f,
+      district: found.some((area) => sameDistrict(area.district, f.district)) ? f.district : (district ?? f.district),
+      city: city ?? f.city,
+      province: province ?? f.province,
+    }));
+    clearErrors("shipping", ...(district ? ["district"] : []), ...(city ? ["city"] : []), ...(province ? ["province"] : []));
+  };
+
+  const fillFromArea = (picked: ShippingArea) => {
+    const area = parseArea(picked.label);
+    if (!area) return;
+    setFields((f) => ({
+      ...f,
+      district: area.district,
+      city: area.city,
+      province: area.province ?? f.province,
+      postalCode: isPostalCode(area.postalCode) ? area.postalCode : f.postalCode,
+    }));
+    clearErrors("shipping", "district", "city", "province", "postalCode");
+  };
+
+  const shipping = useShipping({
+    initialMode: shippingMode,
+    fallbackRates,
+    lines: items.flatMap((i) => (i.id === null ? [] : [{ id: i.id, qty: i.qty }])),
+    address: fields,
+    onAreasFound: fillFromPostalCode,
+  });
+  const chargesShipping = shipping.mode !== "off";
+  const total = subtotal + (shipping.choice?.cost ?? 0);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
   const submittingRef = useRef(false);
   const draftLoaded = useRef(false);
 
@@ -100,9 +157,10 @@ export default function CheckoutClient({
     }
   }, [fields]);
 
-  const set = (key: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFields((f) => ({ ...f, [key]: e.target.value }));
-    if (errors[key]) setErrors((prev) => ({ ...prev, [key]: "" }));
+  const set = (key: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const value = key === "postalCode" ? e.target.value.replace(/\D/g, "").slice(0, 5) : e.target.value;
+    setFields((f) => ({ ...f, [key]: value }));
+    clearErrors(key);
   };
 
   const blockingIssue = items.some((i) => lineIssue(i) !== null);
@@ -137,7 +195,12 @@ export default function CheckoutClient({
         customerName: fields.customerName,
         customerEmail: fields.customerEmail,
         customerPhone: fields.customerPhone,
-        shippingAddress: fields.shippingAddress,
+        street: fields.street,
+        district: fields.district,
+        city: fields.city,
+        province: fields.province,
+        postalCode: fields.postalCode,
+        paymentMethodId: paymentId,
         notes: fields.notes || null,
         items: items.map((i) => ({ id: i.id, size: i.size, qty: i.qty })),
         shipping: shipping.choice,
@@ -169,20 +232,17 @@ export default function CheckoutClient({
 
   if (!hydrated) {
     return (
-      <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-12" aria-busy="true">
-        <div className="space-y-5 lg:col-span-7">
-          {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="skeleton h-11" />
-          ))}
-        </div>
-        <div className="skeleton h-72 lg:col-span-5" />
+      <div className="mx-auto w-full max-w-2xl space-y-5 px-4 py-10 sm:px-6 lg:py-14" aria-busy="true">
+        {Array.from({ length: 5 }, (_, i) => (
+          <div key={i} className="skeleton h-11" />
+        ))}
       </div>
     );
   }
 
   if (items.length === 0 && !submitting) {
     return (
-      <div className="mt-10 flex flex-col items-center border border-dashed border-line-strong px-6 py-20 text-center">
+      <div className="flex flex-1 flex-col items-center justify-center px-6 py-20 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-sunken text-muted">
           <BagIcon className="h-6 w-6" />
         </span>
@@ -212,150 +272,213 @@ export default function CheckoutClient({
       </p>
     ) : null;
 
+  const shippingText = !chargesShipping ? null : shipping.choice ? formatRupiah(shipping.choice.cost) : "Not chosen yet";
+
   return (
-    <div className="mt-10 grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
-      <form onSubmit={handleSubmit} noValidate className="lg:col-span-7" aria-describedby={formError ? "checkout-form-error" : undefined}>
-        <h2 className="display text-3xl">Shipping details</h2>
-        <p className="mt-2 text-sm text-muted">Where should we send your order?</p>
-        {!isLoggedIn && (
-          <p className="mt-4 text-sm text-muted">
-            Already have an account?{" "}
-            <Link href={`/login?redirect=${encodeURIComponent("/checkout")}`} className="link text-ink">
-              Log in
-            </Link>{" "}
-            or continue as a guest.
-          </p>
-        )}
+    <div className="flex-1 lg:grid lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)]">
+      <CheckoutSummary shipping={shippingText} total={total} itemErrors={itemErrors} />
 
-        {formError && (
-          <div id="checkout-form-error" role="alert" className="alert alert-danger mt-6 flex gap-3">
-            <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
-            <span>{formError}</span>
-          </div>
-        )}
+      <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:order-1 lg:mr-0 lg:px-12 lg:py-14">
+        <CheckoutSteps current={1} />
 
-        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label htmlFor="checkout-customerName" className="label">
-              Full name
-            </label>
-            <input {...fieldProps("customerName")} type="text" autoComplete="name" required />
-            {fieldError("customerName")}
-          </div>
-          <div>
-            <label htmlFor="checkout-customerEmail" className="label">
-              Email
-            </label>
-            <input {...fieldProps("customerEmail")} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" required />
-            {fieldError("customerEmail")}
-          </div>
-          <div>
-            <label htmlFor="checkout-customerPhone" className="label">
-              Phone number
-            </label>
-            <input {...fieldProps("customerPhone")} type="tel" inputMode="tel" autoComplete="tel" placeholder="e.g. 0812 3456 7890" required />
-            {errors.customerPhone ? fieldError("customerPhone") : <p className="field-hint">For delivery updates from the courier.</p>}
-          </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="checkout-shippingAddress" className="label">
-              Shipping address
-            </label>
-            <textarea
-              {...fieldProps("shippingAddress")}
-              rows={4}
-              autoComplete="street-address"
-              placeholder="Street, number, district, city, province, postal code"
-              required
-            />
-            {fieldError("shippingAddress")}
-          </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="checkout-notes" className="label">
-              Order notes <span className="font-normal text-muted">(optional)</span>
-            </label>
-            <textarea {...fieldProps("notes")} rows={2} maxLength={500} placeholder="Anything we should know?" />
-            {fieldError("notes")}
-          </div>
-        </div>
-
-        {chargesShipping && (
-          <ShippingPicker
-            shipping={shipping}
-            error={errors.shipping}
-            onChange={() => setErrors((prev) => (prev.shipping ? { ...prev, shipping: "" } : prev))}
-          />
-        )}
-
-        <div className="mt-10 border-t border-line pt-8">
-          <h2 className="display text-3xl">Payment</h2>
-          <p className="mt-2 text-sm text-muted">
-            After placing your order you&apos;ll see the transfer details and can upload your proof of payment. Orders are held for 10 minutes
-            while awaiting payment.
-          </p>
-          {paymentMethods.length > 0 ? (
-            <ul className="mt-5 flex flex-wrap gap-2">
-              {paymentMethods.map((pm) => (
-                <li key={pm.id} className="border border-line-strong bg-surface px-3 py-2 text-[13px] text-ink-soft">
-                  {pm.name}
-                  <span className="ml-2 text-[11px] text-muted uppercase">{pm.type === "qris" ? "QRIS" : "Bank transfer"}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="alert alert-warning mt-5">No payment method is available right now. Please contact us before placing an order.</p>
-          )}
-        </div>
-
-        <button type="submit" disabled={submitting || blockingIssue} className="btn btn-primary mt-10 w-full sm:w-auto sm:min-w-72">
-          {submitting ? (
-            <>
-              <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-paper/40 border-t-paper" />
-              Placing order…
-            </>
-          ) : (
-            `Place Order · ${formatRupiah(total)}`
-          )}
-        </button>
-        <p className="mt-3 text-[13px] text-muted">By placing your order you agree to pay the total shown via one of the methods above.</p>
-      </form>
-
-      <aside aria-labelledby="summary-heading" className="lg:col-span-5">
-        <div className="card p-5 sm:p-6 lg:sticky lg:top-28">
-          <div className="flex items-baseline justify-between">
-            <h2 id="summary-heading" className="display text-2xl">
-              Order summary
-            </h2>
-            <span className="text-sm text-muted">
-              {count} item{count === 1 ? "" : "s"}
-            </span>
-          </div>
-          <ul className="mt-2 divide-y divide-line">
-            {items.map((item) => (
-              <CartLineItem key={item.key} item={item} serverError={itemErrors[item.key]} />
-            ))}
-          </ul>
-          <dl className="mt-2 space-y-2 border-t border-line pt-5 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-muted">Subtotal</dt>
-              <dd className="text-ink tabular-nums">{formatRupiah(subtotal)}</dd>
+        <form onSubmit={handleSubmit} noValidate className="mt-10 space-y-12" aria-describedby={formError ? "checkout-form-error" : undefined}>
+          {formError && (
+            <div id="checkout-form-error" role="alert" className="alert alert-danger flex gap-3">
+              <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
+              <span>{formError}</span>
             </div>
-            {chargesShipping && (
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted">Shipping</dt>
-                <dd className="text-ink tabular-nums">{shipping.choice ? formatRupiah(shipping.choice.cost) : "Choose a delivery option"}</dd>
+          )}
+
+          <section aria-labelledby="contact-heading">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 id="contact-heading" className="display text-2xl">
+                Contact
+              </h2>
+              {!isLoggedIn && (
+                <p className="text-[13px] text-muted">
+                  Have an account?{" "}
+                  <Link href={`/login?redirect=${encodeURIComponent("/checkout")}`} className="link text-ink">
+                    Log in
+                  </Link>
+                </p>
+              )}
+            </div>
+            <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="checkout-customerEmail" className="label">
+                  Email
+                </label>
+                <input {...fieldProps("customerEmail")} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" required />
+                {fieldError("customerEmail")}
               </div>
-            )}
-            <div className="flex justify-between border-t border-line pt-3 text-base font-medium">
-              <dt>Total to pay</dt>
-              <dd className="tabular-nums">{formatRupiah(total)}</dd>
+              <div>
+                <label htmlFor="checkout-customerPhone" className="label">
+                  Phone number
+                </label>
+                <input {...fieldProps("customerPhone")} type="tel" inputMode="tel" autoComplete="tel" placeholder="0812 3456 7890" required />
+                {fieldError("customerPhone")}
+              </div>
             </div>
-          </dl>
-          <p className="mt-3 text-[12px] text-muted">Prices and stock are re-checked when you place your order.</p>
-          <Link href="/collection" className="link mt-5 inline-block text-[13px] text-muted hover:text-ink">
-            Continue shopping
+          </section>
+
+          <section aria-labelledby="address-heading">
+            <h2 id="address-heading" className="display text-2xl">
+              Delivery address
+            </h2>
+            <div className="mt-5 space-y-5">
+              <div>
+                <label htmlFor="checkout-customerName" className="label">
+                  Full name
+                </label>
+                <input {...fieldProps("customerName")} type="text" autoComplete="name" required />
+                {fieldError("customerName")}
+              </div>
+              <div>
+                <label htmlFor="checkout-street" className="label">
+                  Street address
+                </label>
+                <input {...fieldProps("street")} type="text" autoComplete="street-address" placeholder="Street name, house number, RT/RW" required />
+                {fieldError("street")}
+              </div>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="checkout-postalCode" className="label">
+                    Postal code
+                  </label>
+                  <input {...fieldProps("postalCode")} type="text" inputMode="numeric" autoComplete="postal-code" placeholder="e.g. 12110" required />
+                  {errors.postalCode
+                    ? fieldError("postalCode")
+                    : shipping.mode === "live" && <p className="field-hint">We&apos;ll fill in your city and province.</p>}
+                </div>
+                <div>
+                  <label htmlFor="checkout-district" className="label">
+                    District <span className="font-normal text-muted">(kecamatan)</span>
+                  </label>
+                  <input {...fieldProps("district")} type="text" autoComplete="address-level3" required />
+                  {fieldError("district")}
+                </div>
+                <div>
+                  <label htmlFor="checkout-city" className="label">
+                    City
+                  </label>
+                  <input {...fieldProps("city")} type="text" autoComplete="address-level2" required />
+                  {fieldError("city")}
+                </div>
+                <div>
+                  <label htmlFor="checkout-province" className="label">
+                    Province
+                  </label>
+                  <select {...fieldProps("province")} autoComplete="address-level1" required>
+                    <option value="">Choose a province</option>
+                    {PROVINCES.map((province) => (
+                      <option key={province}>{province}</option>
+                    ))}
+                  </select>
+                  {fieldError("province")}
+                </div>
+              </div>
+              {showNotes || fields.notes ? (
+                <div>
+                  <label htmlFor="checkout-notes" className="label">
+                    Order note <span className="font-normal text-muted">(optional)</span>
+                  </label>
+                  <textarea {...fieldProps("notes")} rows={2} maxLength={500} placeholder="Anything we should know?" autoFocus={showNotes} />
+                  {fieldError("notes")}
+                </div>
+              ) : (
+                <button type="button" onClick={() => setShowNotes(true)} className="link text-[13px] text-ink-soft">
+                  Add a note to your order
+                </button>
+              )}
+            </div>
+          </section>
+
+          {chargesShipping && (
+            <ShippingPicker
+              shipping={shipping}
+              postalCode={fields.postalCode}
+              error={errors.shipping}
+              onPickArea={fillFromArea}
+              onPickOption={() => clearErrors("shipping")}
+            />
+          )}
+
+          <section aria-labelledby="payment-heading">
+            <h2 id="payment-heading" className="display text-2xl">
+              Payment
+            </h2>
+            {paymentMethods.length > 0 ? (
+              <fieldset className="mt-5">
+                <legend className="sr-only">Payment method</legend>
+                <div className="divide-y divide-line border border-line-strong bg-surface text-sm">
+                  {paymentMethods.map((pm) => (
+                    <label
+                      key={pm.id}
+                      className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-sunken/60 has-checked:bg-sunken/60"
+                    >
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        checked={pm.id === paymentId}
+                        onChange={() => {
+                          setPaymentId(pm.id);
+                          clearErrors("payment");
+                        }}
+                        className="accent-ink"
+                      />
+                      <span className="flex-1">
+                        {pm.name}
+                        <span className="block text-[13px] text-muted">
+                          {pm.type === "qris" ? "Scan with your banking or e-wallet app" : "Bank transfer"}
+                        </span>
+                      </span>
+                      <PaymentLogo type={pm.type} name={pm.name} />
+                    </label>
+                  ))}
+                </div>
+                {errors.payment && <p className="field-error">{errors.payment}</p>}
+                <p className="field-hint">
+                  You&apos;ll see the payment details on the next page, with 10 minutes to pay and upload your proof of payment.
+                </p>
+              </fieldset>
+            ) : (
+              <p className="alert alert-warning mt-5">No payment method is available right now. Please contact us before placing an order.</p>
+            )}
+          </section>
+
+          <div>
+            <button type="submit" disabled={submitting || blockingIssue} className="btn btn-primary h-14 w-full">
+              {submitting ? (
+                <>
+                  <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-paper/40 border-t-paper" />
+                  Placing order…
+                </>
+              ) : (
+                `Place Order · ${formatRupiah(total)}`
+              )}
+            </button>
+            <p className="mt-3 text-center text-[13px] text-muted">
+              By placing your order, you agree to our{" "}
+              <a href="/terms-and-conditions" target="_blank" className="link text-ink">
+                Terms and Conditions
+              </a>
+              .
+            </p>
+          </div>
+        </form>
+
+        <nav aria-label="Help" className="mt-12 flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-6 text-[13px] text-muted">
+          <Link href="/shipping-information" className="hover:text-ink">
+            Shipping
           </Link>
-        </div>
-      </aside>
+          <Link href="/returns-and-exchanges" className="hover:text-ink">
+            Returns
+          </Link>
+          <Link href="/contact" className="hover:text-ink">
+            Contact
+          </Link>
+        </nav>
+      </div>
     </div>
   );
 }

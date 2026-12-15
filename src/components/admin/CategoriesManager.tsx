@@ -1,150 +1,120 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { deleteCategory, saveCategory } from "@/app/actions/categories";
+import { PencilIcon, PlusIcon, TagIcon, TrashIcon } from "@/components/Icons";
 import Modal from "@/components/Modal";
-import { saveCategory, deleteCategory } from "@/app/actions/categories";
+import TextField from "@/components/TextField";
+import { useToast } from "@/contexts/ToastContext";
+import { DeleteDialog, EmptyState, FormActions, PageHeader } from "./ui";
 
-type Category = { id: number; name: string; slug: string; productsCount: number };
+type Category = { id: number; name: string; productsCount: number };
 
-export default function CategoriesManager({
-  initialCategories,
-  initialSearch,
-}: {
-  initialCategories: Category[];
-  initialSearch: string;
-}) {
+const countText = (count: number) => (count === 1 ? "1 product" : `${count} products`);
+
+function CategoryForm({ editing, onClose }: { editing: Category | null; onClose: () => void }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const [search, setSearch] = useState(initialSearch);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [name, setName] = useState("");
+  const { show } = useToast();
+  const [name, setName] = useState(editing?.name ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) params.set("search", value);
-    else params.delete("search");
-    router.push(`${pathname}?${params.toString()}`);
-  };
-
-  const openCreate = () => {
-    setEditingId(null);
-    setName("");
-    setError(null);
-    setModalOpen(true);
-  };
-
-  const openEdit = (category: Category) => {
-    setEditingId(category.id);
-    setName(category.name);
-    setError(null);
-    setModalOpen(true);
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pending) return;
     setPending(true);
-    const result = await saveCategory({ id: editingId, name });
-    setPending(false);
-    if (!result.success) {
-      setError(result.error);
-      return;
+    setError(null);
+    try {
+      const result = await saveCategory({ id: editing?.id ?? null, name: name.trim() });
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+      show(editing ? "Category saved" : "Category added");
+      onClose();
+      router.refresh();
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setPending(false);
     }
-    setModalOpen(false);
-    router.refresh();
-  };
-
-  const handleDelete = async (id: number) => {
-    if (!window.confirm("Delete this category? Products in it will become uncategorized.")) return;
-    await deleteCategory(id);
-    router.refresh();
   };
 
   return (
+    <form onSubmit={save} className="space-y-7">
+      <TextField label="Category name" required data-autofocus value={name} onChange={(e) => setName(e.target.value)} error={error} hint="For example: Tops or Dresses" />
+      <FormActions pending={pending} onCancel={onClose} saveLabel={editing ? "Save changes" : "Add category"} />
+    </form>
+  );
+}
+
+export default function CategoriesManager({ categories }: { categories: Category[] }) {
+  const router = useRouter();
+  const { show } = useToast();
+  const [form, setForm] = useState<{ editing: Category | null } | null>(null);
+  const [deleting, setDeleting] = useState<Category | null>(null);
+
+  return (
     <div>
-      <div className="mt-6 flex items-center justify-between gap-4">
-        <input
-          type="search"
-          placeholder="Search categories"
-          value={search}
-          onChange={(e) => handleSearchChange(e.target.value)}
-          className="w-full max-w-xs border border-neutral-300 bg-cream px-3 py-2 text-sm focus:outline-none dark:border-neutral-700 dark:bg-neutral-900"
-        />
-        <button
-          type="button"
-          onClick={openCreate}
-          className="flex-shrink-0 bg-neutral-900 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.2em] text-white dark:bg-white dark:text-neutral-900"
-        >
-          New Category
+      <PageHeader title="Categories" description="Groups that help customers find your products.">
+        <button type="button" onClick={() => setForm({ editing: null })} className="btn btn-primary btn-sm">
+          <PlusIcon className="h-4 w-4" /> Add category
         </button>
+      </PageHeader>
+
+      <div className="mt-6">
+        {categories.length === 0 ? (
+          <EmptyState icon={<TagIcon className="h-8 w-8" />} title="No categories yet">
+            Click &ldquo;Add category&rdquo; to add your first one.
+          </EmptyState>
+        ) : (
+          <ul className="card divide-y divide-line">
+            {categories.map((category) => (
+              <li key={category.id} className="flex items-center gap-4 px-4 py-3 sm:px-5">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{category.name}</p>
+                  <p className="text-[13px] text-muted">{countText(category.productsCount)}</p>
+                </div>
+                <button type="button" onClick={() => setForm({ editing: category })} aria-label={`Edit ${category.name}`} title="Edit" className="icon-btn">
+                  <PencilIcon />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleting(category)}
+                  aria-label={`Delete ${category.name}`}
+                  title="Delete"
+                  className="icon-btn text-danger"
+                >
+                  <TrashIcon />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
-      <div className="mt-6 overflow-x-auto border border-neutral-200 dark:border-neutral-800">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wider text-neutral-500 dark:border-neutral-800">
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Products</th>
-              <th className="px-4 py-3">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {initialCategories.length === 0 ? (
-              <tr>
-                <td colSpan={3} className="px-4 py-8 text-center text-neutral-500">
-                  No categories yet.
-                </td>
-              </tr>
-            ) : (
-              initialCategories.map((category) => (
-                <tr key={category.id} className="border-b border-neutral-100 dark:border-neutral-800">
-                  <td className="px-4 py-3">{category.name}</td>
-                  <td className="px-4 py-3">{category.productsCount}</td>
-                  <td className="px-4 py-3">
-                    <button type="button" onClick={() => openEdit(category)} className="mr-3 text-neutral-600 underline underline-offset-4 hover:text-neutral-900">
-                      Edit
-                    </button>
-                    <button type="button" onClick={() => handleDelete(category.id)} className="text-rose-600 underline underline-offset-4 hover:text-rose-800">
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? "Edit Category" : "New Category"}>
-        <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <label className="text-[11px] uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Name</label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. Women"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
-            />
-            {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
-          </div>
-          <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 text-[11px] uppercase tracking-wider text-neutral-600">
-              Cancel
-            </button>
-            <button type="submit" disabled={pending} className="bg-neutral-900 px-5 py-2 text-[11px] font-medium uppercase tracking-wider text-white disabled:opacity-60 dark:bg-white dark:text-neutral-900">
-              {pending ? "Saving…" : "Save"}
-            </button>
-          </div>
-        </form>
+      <Modal open={!!form} onClose={() => setForm(null)} title={form?.editing ? "Edit category" : "Add category"}>
+        {form && <CategoryForm editing={form.editing} onClose={() => setForm(null)} />}
       </Modal>
+
+      <DeleteDialog
+        open={!!deleting}
+        title={`Delete ${deleting?.name ?? ""}?`}
+        onClose={() => setDeleting(null)}
+        onDelete={async () => {
+          const result = await deleteCategory(deleting!.id);
+          if (!result.success) return result.error;
+          show("Category deleted");
+          setDeleting(null);
+          router.refresh();
+          return null;
+        }}
+      >
+        {deleting && deleting.productsCount > 0
+          ? `Its ${countText(deleting.productsCount)} will stay in your store, but without a category.`
+          : "No products use this category."}
+      </DeleteDialog>
     </div>
   );
 }

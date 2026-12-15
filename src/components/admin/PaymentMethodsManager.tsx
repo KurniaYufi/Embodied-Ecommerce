@@ -1,13 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { deletePaymentMethod, savePaymentMethod, togglePaymentMethodActive } from "@/app/actions/payment-methods";
+import { AlertIcon, CardIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/Icons";
 import Modal from "@/components/Modal";
-import { savePaymentMethod, togglePaymentMethodActive, deletePaymentMethod } from "@/app/actions/payment-methods";
+import PaymentLogo from "@/components/PaymentLogo";
+import TextField from "@/components/TextField";
+import { useToast } from "@/contexts/ToastContext";
+import { MAX_UPLOAD_BYTES, shrinkImage } from "@/lib/shrinkImage";
+import { DeleteDialog, EmptyState, FormActions, PageHeader, Switch } from "./ui";
 
 type PaymentMethod = {
   id: number;
-  type: string;
+  type: "bank" | "qris";
   name: string;
   accountName: string | null;
   accountNumber: string | null;
@@ -15,240 +21,246 @@ type PaymentMethod = {
   isActive: boolean;
 };
 
-export default function PaymentMethodsManager({ paymentMethods }: { paymentMethods: PaymentMethod[] }) {
+const TYPES = [
+  { value: "bank", label: "Bank transfer", hint: "Customers transfer to your account" },
+  { value: "qris", label: "QRIS", hint: "Customers scan your QR code" },
+] as const;
+
+function MethodForm({ editing, onClose }: { editing: PaymentMethod | null; onClose: () => void }) {
   const router = useRouter();
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<PaymentMethod | null>(null);
-  const [type, setType] = useState<"bank" | "qris">("bank");
-  const [name, setName] = useState("");
-  const [accountName, setAccountName] = useState("");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [isActive, setIsActive] = useState(true);
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [removePhoto, setRemovePhoto] = useState(false);
+  const { show } = useToast();
+  const [type, setType] = useState(editing?.type ?? "bank");
+  const [name, setName] = useState(editing?.name ?? "");
+  const [accountName, setAccountName] = useState(editing?.accountName ?? "");
+  const [accountNumber, setAccountNumber] = useState(editing?.accountNumber ?? "");
+  const [isActive, setIsActive] = useState(editing?.isActive ?? true);
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const openCreate = () => {
-    setEditing(null);
-    setType("bank");
-    setName("");
-    setAccountName("");
-    setAccountNumber("");
-    setIsActive(true);
-    setPhoto(null);
-    setRemovePhoto(false);
-    setError(null);
-    setModalOpen(true);
-  };
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
 
-  const openEdit = (pm: PaymentMethod) => {
-    setEditing(pm);
-    setType(pm.type as "bank" | "qris");
-    setName(pm.name);
-    setAccountName(pm.accountName ?? "");
-    setAccountNumber(pm.accountNumber ?? "");
-    setIsActive(pm.isActive);
-    setPhoto(null);
-    setRemovePhoto(false);
-    setError(null);
-    setModalOpen(true);
-  };
+  const qr = photo?.url ?? editing?.imagePath ?? null;
 
-  const handleSave = async (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pending) return;
     setPending(true);
+    setError(null);
 
-    const formData = new FormData();
-    if (editing) formData.set("id", String(editing.id));
-    formData.set("type", type);
-    formData.set("name", name);
-    formData.set("accountName", accountName);
-    formData.set("accountNumber", accountNumber);
-    formData.set("isActive", isActive ? "1" : "0");
-    formData.set("removePhoto", removePhoto ? "1" : "0");
-    if (photo) formData.set("photo", photo);
+    const data = new FormData();
+    if (editing) data.set("id", String(editing.id));
+    data.set("type", type);
+    data.set("name", name);
+    data.set("accountName", accountName);
+    data.set("accountNumber", accountNumber);
+    data.set("isActive", isActive ? "1" : "0");
 
-    const result = await savePaymentMethod(formData);
-    setPending(false);
-    if (!result.success) {
-      setError(result.error);
-      return;
+    try {
+      if (photo) {
+        const image = await shrinkImage(photo.file);
+        if (image.size > MAX_UPLOAD_BYTES) {
+          setError("This image is too large. Please choose a smaller JPG or PNG.");
+          return;
+        }
+        data.set("photo", image);
+      }
+      const result = await savePaymentMethod(data);
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+      show(editing ? "Payment method saved" : "Payment method added");
+      onClose();
+      router.refresh();
+    } catch {
+      setError("Couldn't save. Please check your internet connection and try again.");
+    } finally {
+      setPending(false);
     }
-    setModalOpen(false);
-    router.refresh();
   };
 
-  const handleToggle = async (id: number) => {
-    await togglePaymentMethodActive(id);
-    router.refresh();
-  };
+  return (
+    <form onSubmit={save} className="space-y-5">
+      <fieldset>
+        <legend className="label">How do customers pay?</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {TYPES.map((option) => (
+            <label
+              key={option.value}
+              className="cursor-pointer border border-line-strong bg-surface p-3.5 has-checked:border-ink has-checked:ring-1 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+            >
+              <input type="radio" name="type" className="sr-only" checked={type === option.value} onChange={() => setType(option.value)} />
+              <span className="block text-sm font-medium">{option.label}</span>
+              <span className="block text-[13px] text-muted">{option.hint}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm("Delete this payment method?")) return;
-    await deletePaymentMethod(id);
-    router.refresh();
+      <TextField
+        label={type === "bank" ? "Bank name" : "Name shown to customers"}
+        required
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        hint={type === "bank" ? "For example: Bank Central Asia (BCA)" : "For example: QRIS"}
+      />
+
+      {type === "bank" ? (
+        <>
+          <TextField
+            label="Account number"
+            required
+            inputMode="numeric"
+            autoComplete="off"
+            value={accountNumber}
+            onChange={(e) => setAccountNumber(e.target.value)}
+            hint="Check this twice. Customers send their money to this number."
+          />
+          <TextField label="Account holder name" required autoComplete="off" value={accountName} onChange={(e) => setAccountName(e.target.value)} />
+        </>
+      ) : (
+        <div>
+          <p className="label">QR code image</p>
+          <div className="flex items-center gap-4">
+            {qr && (
+              // eslint-disable-next-line @next/next/no-img-element -- upload or local preview
+              <img src={qr} alt="Your QR code" className="h-32 w-32 border border-line bg-white object-contain" />
+            )}
+            <label className="btn btn-quiet btn-sm cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
+              {qr ? "Change image" : "Choose image"}
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) setPhoto({ file, url: URL.createObjectURL(file) });
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-4 border border-line bg-surface p-4">
+        <div>
+          <p className="text-sm font-medium">Show at checkout</p>
+          <p className="text-[13px] text-muted">Turn off to hide it without deleting it.</p>
+        </div>
+        <Switch checked={isActive} onChange={setIsActive} label="Show at checkout" />
+      </div>
+
+      {error && (
+        <p role="alert" className="alert alert-danger">
+          {error}
+        </p>
+      )}
+      <FormActions pending={pending} onCancel={onClose} saveLabel={editing ? "Save changes" : "Add method"} />
+    </form>
+  );
+}
+
+export default function PaymentMethodsManager({ paymentMethods }: { paymentMethods: PaymentMethod[] }) {
+  const router = useRouter();
+  const { show } = useToast();
+  const [form, setForm] = useState<{ editing: PaymentMethod | null } | null>(null);
+  const [deleting, setDeleting] = useState<PaymentMethod | null>(null);
+  const [toggling, setToggling] = useState<number | null>(null);
+
+  const toggle = async (method: PaymentMethod) => {
+    setToggling(method.id);
+    try {
+      const result = await togglePaymentMethodActive(method.id);
+      if (result.success) show(method.isActive ? `${method.name} is now hidden` : `${method.name} is now shown at checkout`);
+      else show(result.error, { tone: "error" });
+      router.refresh();
+    } catch {
+      show("Something went wrong. Please try again.", { tone: "error" });
+    } finally {
+      setToggling(null);
+    }
   };
 
   return (
     <div>
-      <div className="mt-6 flex justify-end">
-        <button
-          type="button"
-          onClick={openCreate}
-          className="bg-neutral-900 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.2em] text-white dark:bg-white dark:text-neutral-900"
-        >
-          New Payment Method
+      <PageHeader title="Payment methods" description="How customers can pay you at checkout.">
+        <button type="button" onClick={() => setForm({ editing: null })} className="btn btn-primary btn-sm">
+          <PlusIcon className="h-4 w-4" /> Add method
         </button>
-      </div>
+      </PageHeader>
 
-      <div className="mt-6 overflow-x-auto border border-neutral-200 dark:border-neutral-800">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wider text-neutral-500 dark:border-neutral-800">
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Type</th>
-              <th className="px-4 py-3">Details</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {paymentMethods.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-neutral-500">
-                  No payment methods yet.
-                </td>
-              </tr>
-            ) : (
-              paymentMethods.map((pm) => (
-                <tr key={pm.id} className="border-b border-neutral-100 dark:border-neutral-800">
-                  <td className="px-4 py-3">{pm.name}</td>
-                  <td className="px-4 py-3 capitalize">{pm.type === "bank" ? "Bank Transfer" : "QRIS"}</td>
-                  <td className="px-4 py-3">
-                    {pm.type === "bank" ? (
-                      pm.accountNumber
-                    ) : pm.imagePath ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={pm.imagePath} alt={pm.name} className="h-10 w-10 object-contain" />
-                    ) : (
-                      "-"
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => handleToggle(pm.id)}
-                      className={`h-5 w-9 rounded-full p-0.5 transition-colors ${pm.isActive ? "bg-neutral-900" : "bg-neutral-300"}`}
-                    >
-                      <span className={`block h-4 w-4 rounded-full bg-white transition-transform ${pm.isActive ? "translate-x-4" : ""}`} />
-                    </button>
-                  </td>
-                  <td className="px-4 py-3">
-                    <button type="button" onClick={() => openEdit(pm)} className="mr-3 text-neutral-600 underline underline-offset-4 hover:text-neutral-900">
-                      Edit
-                    </button>
-                    <button type="button" onClick={() => handleDelete(pm.id)} className="text-rose-600 underline underline-offset-4 hover:text-rose-800">
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? "Edit Payment Method" : "New Payment Method"}>
-        <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <label className="text-[11px] uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Type</label>
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value as "bank" | "qris")}
-              className="mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
-            >
-              <option value="bank">Bank Transfer</option>
-              <option value="qris">QRIS</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="text-[11px] uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Name</label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
-            />
-          </div>
-
-          {type === "bank" ? (
-            <>
-              <div>
-                <label className="text-[11px] uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Account Name</label>
-                <input
-                  type="text"
-                  required
-                  value={accountName}
-                  onChange={(e) => setAccountName(e.target.value)}
-                  className="mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] uppercase tracking-wider text-neutral-700 dark:text-neutral-300">Account Number</label>
-                <input
-                  type="text"
-                  required
-                  value={accountNumber}
-                  onChange={(e) => setAccountNumber(e.target.value)}
-                  className="mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
-                />
-              </div>
-            </>
-          ) : (
-            <div>
-              <label className="text-[11px] uppercase tracking-wider text-neutral-700 dark:text-neutral-300">QRIS Image</label>
-              {editing?.imagePath && !removePhoto && (
-                <div className="mt-2 flex items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={editing.imagePath} alt="Current" className="h-16 w-16 object-contain" />
-                  <label className="flex items-center gap-2 text-xs text-neutral-600">
-                    <input type="checkbox" checked={removePhoto} onChange={(e) => setRemovePhoto(e.target.checked)} />
-                    Remove image
-                  </label>
+      <div className="mt-6">
+        {paymentMethods.length === 0 ? (
+          <EmptyState icon={<CardIcon className="h-8 w-8" />} title="No payment methods yet">
+            Customers can&apos;t pay until you add one.
+          </EmptyState>
+        ) : (
+          <ul className="space-y-4">
+            {paymentMethods.map((method) => (
+              <li key={method.id} className="card flex flex-wrap items-center gap-x-5 gap-y-4 p-5">
+                <PaymentLogo type={method.type} name={method.name} />
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="text-sm font-medium">{method.name}</p>
+                  {method.type === "bank" ? (
+                    <p className="text-sm text-muted">
+                      <span className="tabular-nums">{method.accountNumber}</span>, {method.accountName}
+                    </p>
+                  ) : method.imagePath ? (
+                    <p className="text-sm text-muted">QR code added</p>
+                  ) : (
+                    <p className="flex items-center gap-1.5 text-sm text-warning">
+                      <AlertIcon className="h-4 w-4 shrink-0" /> No QR code yet, so customers can&apos;t scan it
+                    </p>
+                  )}
                 </div>
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-                className="mt-2 block w-full text-sm"
-              />
-            </div>
-          )}
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted">{method.isActive ? "Shown" : "Hidden"}</span>
+                  <Switch
+                    checked={method.isActive}
+                    disabled={toggling === method.id}
+                    onChange={() => toggle(method)}
+                    label={`Show ${method.name} at checkout`}
+                  />
+                  <button type="button" onClick={() => setForm({ editing: method })} aria-label={`Edit ${method.name}`} title="Edit" className="icon-btn ml-2">
+                    <PencilIcon />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleting(method)}
+                    aria-label={`Delete ${method.name}`}
+                    title="Delete"
+                    className="icon-btn text-danger"
+                  >
+                    <TrashIcon />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-          <label className="flex items-center justify-between border border-neutral-200 p-3 dark:border-neutral-700">
-            <span>
-              <span className="block text-sm">Active</span>
-              <span className="block text-xs text-neutral-500">Visible to customers at checkout</span>
-            </span>
-            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="h-4 w-4" />
-          </label>
-
-          {error && <p className="text-xs text-rose-600">{error}</p>}
-
-          <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 text-[11px] uppercase tracking-wider text-neutral-600">
-              Cancel
-            </button>
-            <button type="submit" disabled={pending} className="bg-neutral-900 px-5 py-2 text-[11px] font-medium uppercase tracking-wider text-white disabled:opacity-60 dark:bg-white dark:text-neutral-900">
-              {pending ? "Saving…" : "Save"}
-            </button>
-          </div>
-        </form>
+      <Modal open={!!form} onClose={() => setForm(null)} title={form?.editing ? "Edit payment method" : "Add payment method"} maxWidth="max-w-lg">
+        {form && <MethodForm editing={form.editing} onClose={() => setForm(null)} />}
       </Modal>
+
+      <DeleteDialog
+        open={!!deleting}
+        title={`Delete ${deleting?.name ?? ""}?`}
+        onClose={() => setDeleting(null)}
+        onDelete={async () => {
+          const result = await deletePaymentMethod(deleting!.id);
+          if (!result.success) return result.error;
+          show("Payment method deleted");
+          setDeleting(null);
+          router.refresh();
+          return null;
+        }}
+      >
+        Customers can no longer choose it. To stop using it for a while, switch it off instead.
+      </DeleteDialog>
     </div>
   );
 }

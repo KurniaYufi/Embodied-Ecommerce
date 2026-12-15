@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { resendVerificationCode, verifyEmail } from "@/app/actions/auth";
 import { loginAction } from "@/app/actions/login";
-import TextField from "./TextField";
+import CodeInput from "./CodeInput";
 
 type Props = { email: string; password: string; redirectTo?: string };
 
@@ -14,9 +14,12 @@ export default function VerifyEmailForm({ email, password, redirectTo }: Props) 
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (code: string) => {
     if (pending) return;
+    if (code.length < 6) {
+      setError("Enter the 6-digit code from your email.");
+      return;
+    }
     setError(null);
     setNotice(null);
     setPending(true);
@@ -24,6 +27,7 @@ export default function VerifyEmailForm({ email, password, redirectTo }: Props) 
       const result = await verifyEmail({ email, code });
       if (!result.success) {
         setError(result.error);
+        setCode("");
         setPending(false);
         return;
       }
@@ -56,21 +60,28 @@ export default function VerifyEmailForm({ email, password, redirectTo }: Props) 
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit(code);
+      }}
+      className="space-y-5"
+      noValidate
+    >
       <p role="status" className="alert alert-success">
         We sent a 6-digit code to <strong>{email}</strong>. Enter it below to confirm your email.
       </p>
-      <TextField
+      <CodeInput
         label="Verification code"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={6}
-        autoFocus
-        required
         value={code}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+        onChange={(value) => {
+          setCode(value);
+          setError(null);
+        }}
+        onComplete={submit}
         error={error}
         hint="Can't find it? Check your spam folder."
+        disabled={pending}
       />
       <button type="submit" disabled={pending} className="btn btn-primary w-full">
         {pending ? "Verifying…" : "Verify email"}

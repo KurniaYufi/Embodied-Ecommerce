@@ -2,11 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import Modal from "@/components/Modal";
+import { usePathname, useRouter } from "next/navigation";
+import { saveTrackingNumber, updateOrderStatus } from "@/app/actions/transactions";
+import Drawer from "@/components/Drawer";
+import { ChatIcon, ChevronRightIcon, CopyIcon, MailIcon, ReceiptIcon } from "@/components/Icons";
+import Pagination from "@/components/Pagination";
 import ProductImage from "@/components/ProductImage";
+import { useToast } from "@/contexts/ToastContext";
+import { ADMIN_STATUSES, adminStatus, formatDateTime } from "@/lib/adminOrders";
 import { formatRupiah } from "@/lib/format";
-import { updateOrderStatus } from "@/app/actions/transactions";
+import { normalizePhone } from "@/lib/phone";
+import { EmptyState, SearchBox, StatusBadge } from "./ui";
 
 type OrderItem = {
   id: number;
@@ -31,274 +37,409 @@ type Order = {
   shippingCourier: string | null;
   shippingEtd: string | null;
   shippingArea: string | null;
+  paymentMethod: string | null;
   status: string;
   paymentProofPath: string | null;
+  trackingNumber: string | null;
   createdAt: string;
   items: OrderItem[];
 };
 
-const STATUS_OPTIONS = [
-  { value: "pending_payment", label: "Pending Payment" },
-  { value: "awaiting_confirmation", label: "Awaiting Confirmation" },
-  { value: "paid", label: "Paid" },
-  { value: "shipped", label: "Shipped" },
-  { value: "completed", label: "Completed" },
-  { value: "cancelled", label: "Cancelled" },
-];
-
-const STATUS_BADGE_CLASS: Record<string, string> = {
-  pending_payment: "bg-neutral-200 text-neutral-700",
-  awaiting_confirmation: "bg-amber-100 text-amber-800",
-  paid: "bg-blue-100 text-blue-800",
-  shipped: "bg-sky-100 text-sky-800",
-  completed: "bg-green-100 text-green-800",
-  cancelled: "bg-rose-100 text-rose-800",
+/** What the shop does next for each status. */
+const NEXT_STEP: Record<string, { title: string; text: string; action?: { label: string; status: string; done: string } }> = {
+  pending_payment: {
+    title: "Waiting for the customer to pay",
+    text: "You don't need to do anything yet. The order is cancelled automatically if the customer doesn't pay in time.",
+  },
+  awaiting_confirmation: {
+    title: "Check the payment",
+    text: "Look in your bank or QRIS app. Did this exact amount arrive?",
+    action: { label: "Confirm payment", status: "paid", done: "Payment confirmed" },
+  },
+  paid: {
+    title: "Pack and ship the order",
+    text: "Hand the parcel to the courier, then mark it as shipped.",
+    action: { label: "Mark as shipped", status: "shipped", done: "Marked as shipped" },
+  },
+  shipped: {
+    title: "On its way to the customer",
+    text: "Mark it as completed once the customer has received it.",
+    action: { label: "Mark as completed", status: "completed", done: "Order completed" },
+  },
+  completed: { title: "All done", text: "This order is finished." },
+  cancelled: { title: "This order was cancelled", text: "If the customer did pay, you can still change the status below." },
 };
 
-export default function TransactionsManager({
-  orders,
-  initialSearch,
-  initialStatus,
-  page,
-  totalPages,
-}: {
-  orders: Order[];
-  initialSearch: string;
-  initialStatus: string;
-  page: number;
-  totalPages: number;
-}) {
+const EMAILED = ["paid", "shipped", "cancelled"];
+
+function OrderDetails({ order, emailsOn, onDone }: { order: Order; emailsOn: boolean; onDone: () => void }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const [search, setSearch] = useState(initialSearch);
-  const [statusFilter, setStatusFilter] = useState(initialStatus);
-  const [viewing, setViewing] = useState<Order | null>(null);
-  const [newStatus, setNewStatus] = useState("");
+  const { show } = useToast();
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [manual, setManual] = useState(order.status);
+  const [tracking, setTracking] = useState(order.trackingNumber ?? "");
 
-  const updateQuery = (next: Record<string, string>) => {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const [key, value] of Object.entries(next)) {
-      if (value) params.set(key, value);
-      else params.delete(key);
-    }
-    params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
-  };
+  const total = order.subtotal + order.shippingCost;
+  const next = NEXT_STEP[order.status];
+  const canCancel = ["pending_payment", "awaiting_confirmation", "paid"].includes(order.status);
+  const emailNote = (status: string) =>
+    emailsOn && order.customerEmail && EMAILED.includes(status) ? "The customer gets an email about this." : null;
 
-  const openView = (order: Order) => {
-    setViewing(order);
-    setNewStatus(order.status);
-  };
-
-  const handleSaveStatus = async () => {
-    if (!viewing) return;
+  const run = async (action: () => ReturnType<typeof updateOrderStatus>, done: string) => {
+    if (pending) return;
     setPending(true);
-    await updateOrderStatus(viewing.id, newStatus);
-    setPending(false);
-    setViewing(null);
-    router.refresh();
+    setError(null);
+    try {
+      const result = await action();
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+      show(done);
+      onDone();
+      router.refresh();
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const setStatus = (status: string, done: string) =>
+    run(() => updateOrderStatus(order.id, status, status === "shipped" ? tracking : undefined), done);
+
+  const copyAddress = async () => {
+    try {
+      await navigator.clipboard.writeText(`${order.customerName}\n${order.customerPhone}\n${order.shippingAddress}`);
+      show("Address copied");
+    } catch {
+      show("Couldn't copy. Please select the address instead.");
+    }
   };
 
   return (
-    <div>
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          placeholder="Search by customer or order number"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            updateQuery({ search: e.target.value });
-          }}
-          className="w-full max-w-xs border border-neutral-300 bg-cream px-3 py-2 text-sm focus:outline-none dark:border-neutral-700 dark:bg-neutral-900"
-        />
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            updateQuery({ status: e.target.value });
-          }}
-          className="border border-neutral-300 bg-cream px-3 py-2 text-sm focus:outline-none dark:border-neutral-700 dark:bg-neutral-900"
-        >
-          <option value="">All statuses</option>
-          {STATUS_OPTIONS.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-      </div>
+    <div className="space-y-8 px-5 py-6 sm:px-6">
+      <section className="border border-ink bg-surface p-5">
+        <StatusBadge status={order.status} />
+        <h3 className="mt-3 text-lg font-medium">{next.title}</h3>
+        <p className="mt-1 text-sm text-muted">{next.text}</p>
+        {order.status === "awaiting_confirmation" && <p className="mt-3 text-2xl font-medium tabular-nums">{formatRupiah(total)}</p>}
 
-      <div className="mt-6 overflow-x-auto border border-neutral-200 dark:border-neutral-800">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-neutral-200 text-[11px] uppercase tracking-wider text-neutral-500 dark:border-neutral-800">
-              <th className="px-4 py-3">Order</th>
-              <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3">Total</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Proof</th>
-              <th className="px-4 py-3">Placed</th>
-              <th className="px-4 py-3">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orders.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-neutral-500">
-                  No transactions yet.
-                </td>
-              </tr>
-            ) : (
-              orders.map((order) => (
-                <tr key={order.id} className="border-b border-neutral-100 dark:border-neutral-800">
-                  <td className="px-4 py-3">{order.number}</td>
-                  <td className="px-4 py-3">{order.customerName}</td>
-                  <td className="px-4 py-3">{formatRupiah(order.subtotal + order.shippingCost)}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-1.5 py-0.5 text-[10px] uppercase ${STATUS_BADGE_CLASS[order.status]}`}>
-                      {STATUS_OPTIONS.find((s) => s.value === order.status)?.label}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {order.paymentProofPath ? (
-                      <Link href={order.paymentProofPath} target="_blank" className="text-neutral-600 underline underline-offset-4">
-                        View
-                      </Link>
-                    ) : (
-                      "-"
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-neutral-500">
-                    {new Date(order.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
-                  </td>
-                  <td className="px-4 py-3">
-                    <button type="button" onClick={() => openView(order)} aria-label="View order" className="text-neutral-600 hover:text-neutral-900">
-                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-5 w-5">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                      </svg>
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {totalPages > 1 && (
-        <div className="mt-4 flex justify-center gap-2">
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-            <Link
-              key={p}
-              href={`${pathname}?${new URLSearchParams({ ...(search ? { search } : {}), ...(statusFilter ? { status: statusFilter } : {}), page: String(p) }).toString()}`}
-              className={`h-8 w-8 flex items-center justify-center text-sm ${p === page ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100"}`}
-            >
-              {p}
-            </Link>
-          ))}
-        </div>
-      )}
-
-      <Modal open={!!viewing} onClose={() => setViewing(null)} title={viewing ? `Order ${viewing.number}` : ""} maxWidth="max-w-xl">
-        {viewing && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-neutral-500">
-                {new Date(viewing.createdAt).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-              </span>
-              <span className={`px-1.5 py-0.5 text-[10px] uppercase ${STATUS_BADGE_CLASS[viewing.status]}`}>
-                {STATUS_OPTIONS.find((s) => s.value === viewing.status)?.label}
-              </span>
-            </div>
-
-            <div>
-              <h4 className="text-[11px] uppercase tracking-wider text-neutral-500">Customer</h4>
-              <p className="mt-1 text-sm">{viewing.customerName}</p>
-              <p className="text-sm text-neutral-600">{viewing.customerPhone}</p>
-              {viewing.customerEmail && <p className="text-sm text-neutral-600">{viewing.customerEmail}</p>}
-              <p className="text-sm text-neutral-600">{viewing.shippingAddress}</p>
-              {viewing.shippingArea && <p className="text-sm text-neutral-600">Delivery area: {viewing.shippingArea}</p>}
-              {viewing.notes && <p className="text-sm text-neutral-500">Notes: {viewing.notes}</p>}
-            </div>
-
-            <div>
-              <h4 className="text-[11px] uppercase tracking-wider text-neutral-500">Items</h4>
-              <div className="mt-2 space-y-3">
-                {viewing.items.map((item) => (
-                  <div key={item.id} className="flex items-center gap-3">
-                    <div className="h-14 w-12 flex-shrink-0 overflow-hidden bg-neutral-100">
-                      <ProductImage image={item.image} gradient={item.gradient} alt={item.productName} />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm">{item.productName}</p>
-                      <p className="text-xs text-neutral-500">
-                        {item.size ?? "One Size"} × {item.quantity}
-                      </p>
-                    </div>
-                    <p className="text-sm">{formatRupiah(item.price * item.quantity)}</p>
-                  </div>
-                ))}
-                <div className="flex justify-between border-t border-neutral-200 pt-3 text-sm font-medium dark:border-neutral-700">
-                  <span>Subtotal</span>
-                  <span>{formatRupiah(viewing.subtotal)}</span>
-                </div>
-                {viewing.shippingCourier && (
-                  <>
-                    <div className="flex justify-between gap-4 text-sm">
-                      <span>
-                        Shipping: {viewing.shippingCourier}
-                        {viewing.shippingEtd && ` (${viewing.shippingEtd})`}
-                      </span>
-                      <span>{formatRupiah(viewing.shippingCost)}</span>
-                    </div>
-                    <div className="flex justify-between text-sm font-medium">
-                      <span>Total</span>
-                      <span>{formatRupiah(viewing.subtotal + viewing.shippingCost)}</span>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <h4 className="text-[11px] uppercase tracking-wider text-neutral-500">Proof of Payment</h4>
-              {viewing.paymentProofPath ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={viewing.paymentProofPath} alt="Payment proof" className="mt-2 max-h-64 object-contain" />
-              ) : (
-                <p className="mt-1 text-sm text-neutral-500">No payment proof uploaded yet.</p>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-700">
-              <select
-                value={newStatus}
-                onChange={(e) => setNewStatus(e.target.value)}
-                className="flex-1 border border-neutral-300 bg-white px-3 py-2 text-sm focus:outline-none dark:border-neutral-700 dark:bg-neutral-800"
-              >
-                {STATUS_OPTIONS.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
+        {cancelling ? (
+          <div className="mt-4 border-t border-line pt-4">
+            <p className="text-sm font-medium">Cancel this order?</p>
+            <p className="mt-1 text-sm text-muted">
+              {order.status !== "pending_payment" && "If the customer already paid, send the money back yourself. "}
+              The items go back in stock.{" "}
+              {emailNote("cancelled")}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <button type="button" onClick={() => setCancelling(false)} disabled={pending} className="btn btn-quiet btn-sm">
+                Keep order
+              </button>
               <button
                 type="button"
-                onClick={handleSaveStatus}
+                onClick={() => setStatus("cancelled", "Order cancelled")}
                 disabled={pending}
-                className="bg-neutral-900 px-5 py-2 text-[11px] font-medium uppercase tracking-wider text-white disabled:opacity-60 dark:bg-white dark:text-neutral-900"
+                className="btn btn-danger btn-sm"
               >
-                {pending ? "Saving…" : "Save"}
+                {pending ? "Saving…" : "Yes, cancel it"}
               </button>
             </div>
           </div>
+        ) : (
+          (next.action || canCancel) && (
+            <div className="mt-4">
+              {(order.status === "paid" || order.status === "shipped") && (
+                <div className="mb-4">
+                  <label htmlFor="tracking-number" className="label">
+                    Tracking number (resi)
+                  </label>
+                  <div className="flex gap-3">
+                    <input
+                      id="tracking-number"
+                      type="text"
+                      autoComplete="off"
+                      maxLength={60}
+                      value={tracking}
+                      onChange={(e) => setTracking(e.target.value)}
+                      className="input"
+                    />
+                    {order.status === "shipped" && (
+                      <button
+                        type="button"
+                        disabled={pending || !tracking.trim() || tracking.trim() === order.trackingNumber}
+                        onClick={() => run(() => saveTrackingNumber(order.id, tracking), "Tracking number saved")}
+                        className="btn btn-secondary h-11 px-5"
+                      >
+                        Save
+                      </button>
+                    )}
+                  </div>
+                  <p className="field-hint">
+                    {order.status === "paid" ? "From the courier's receipt. You can also add it later." : "The customer sees this on their order page."}
+                  </p>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                {next.action && (
+                  <button
+                    type="button"
+                    onClick={() => setStatus(next.action!.status, next.action!.done)}
+                    disabled={pending}
+                    className="btn btn-primary w-full sm:w-auto"
+                  >
+                    {pending ? "Saving…" : next.action.label}
+                  </button>
+                )}
+                {canCancel && (
+                  <button type="button" onClick={() => setCancelling(true)} disabled={pending} className="link py-1 text-sm text-danger">
+                    Cancel order
+                  </button>
+                )}
+              </div>
+              {next.action && emailNote(next.action.status) && <p className="field-hint">{emailNote(next.action.status)}</p>}
+            </div>
+          )
         )}
-      </Modal>
+        {error && (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        )}
+      </section>
+
+      <section>
+        <h3 className="text-sm font-medium">Proof of payment</h3>
+        {order.paymentMethod && <p className="mt-1 text-sm text-muted">Method: {order.paymentMethod}</p>}
+        {order.paymentProofPath ? (
+          <a href={order.paymentProofPath} target="_blank" className="mt-3 block w-fit">
+            {/* eslint-disable-next-line @next/next/no-img-element -- customer upload */}
+            <img src={order.paymentProofPath} alt="Proof of payment" className="max-h-72 border border-line object-contain" />
+            <span className="link mt-2 inline-block text-sm">Open full size</span>
+          </a>
+        ) : (
+          <p className="mt-1 text-sm text-muted">Not uploaded yet.</p>
+        )}
+      </section>
+
+      <section>
+        <div className="flex items-center justify-between gap-4">
+          <h3 className="text-sm font-medium">Deliver to</h3>
+          <button type="button" onClick={copyAddress} className="inline-flex items-center gap-1.5 py-1 text-sm text-muted hover:text-ink">
+            <CopyIcon className="h-4 w-4" /> Copy address
+          </button>
+        </div>
+        <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-ink-soft">
+          {order.customerName}
+          {"\n"}
+          {order.customerPhone}
+          {"\n"}
+          {order.shippingAddress}
+        </p>
+        {order.shippingCourier && (
+          <p className="mt-3 text-sm">
+            Send with <strong className="font-medium">{order.shippingCourier}</strong>
+            {order.shippingEtd && ` (${order.shippingEtd})`}
+          </p>
+        )}
+        {order.shippingArea && <p className="mt-1 text-[13px] text-muted">Shipping cost was calculated for {order.shippingArea}</p>}
+        {order.notes && (
+          <p className="alert alert-warning mt-3">
+            <strong className="font-medium">Note from the customer:</strong> {order.notes}
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap gap-3">
+          <a href={`https://wa.me/62${normalizePhone(order.customerPhone)}`} target="_blank" rel="noreferrer" className="btn btn-quiet btn-sm">
+            <ChatIcon className="h-4 w-4" /> WhatsApp
+          </a>
+          {order.customerEmail && (
+            <a href={`mailto:${order.customerEmail}?subject=${encodeURIComponent(`Order ${order.number}`)}`} className="btn btn-quiet btn-sm">
+              <MailIcon className="h-4 w-4" /> Email
+            </a>
+          )}
+        </div>
+      </section>
+
+      <section>
+        <h3 className="text-sm font-medium">Items</h3>
+        <ul className="mt-3 space-y-3">
+          {order.items.map((item) => (
+            <li key={item.id} className="flex items-center gap-3">
+              <div className="h-16 w-13 shrink-0 overflow-hidden bg-sunken">
+                <ProductImage image={item.image} gradient={item.gradient} alt={item.productName} decorative />
+              </div>
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-medium">{item.productName}</p>
+                <p className="text-muted">
+                  Size {item.size ?? "One Size"}, quantity {item.quantity}
+                </p>
+              </div>
+              <p className="text-sm tabular-nums">{formatRupiah(item.price * item.quantity)}</p>
+            </li>
+          ))}
+        </ul>
+        <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
+          <div className="flex justify-between">
+            <dt className="text-muted">Products</dt>
+            <dd className="tabular-nums">{formatRupiah(order.subtotal)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-muted">Shipping</dt>
+            <dd className="tabular-nums">{formatRupiah(order.shippingCost)}</dd>
+          </div>
+          <div className="flex justify-between text-base font-medium">
+            <dt>Total</dt>
+            <dd className="tabular-nums">{formatRupiah(total)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <details className="border-t border-line pt-4">
+        <summary className="cursor-pointer text-sm text-muted hover:text-ink">Clicked the wrong button? Change the status</summary>
+        <div className="mt-3 flex gap-3">
+          <select aria-label="Order status" value={manual} onChange={(e) => setManual(e.target.value)} className="input">
+            {/* An old order set back to unpaid would be cancelled again straight away. */}
+            {ADMIN_STATUSES.filter((s) => s.value !== "pending_payment" || order.status === "pending_payment").map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={pending || manual === order.status}
+            onClick={() => setStatus(manual, `Status changed to ${adminStatus(manual).label}`)}
+            className="btn btn-secondary h-11 px-5"
+          >
+            Save
+          </button>
+        </div>
+        {manual !== order.status && emailNote(manual) && <p className="field-hint">{emailNote(manual)}</p>}
+      </details>
+    </div>
+  );
+}
+
+export default function TransactionsManager({
+  orders,
+  counts,
+  search,
+  status,
+  page,
+  totalPages,
+  emailsOn,
+}: {
+  orders: Order[];
+  counts: Record<string, number>;
+  search: string;
+  status: string;
+  page: number;
+  totalPages: number;
+  emailsOn: boolean;
+}) {
+  const pathname = usePathname();
+  // Links from emails and the home page search for one order number: open that order directly.
+  const linked = orders.length === 1 && orders[0].number === search ? orders[0] : null;
+  const [viewing, setViewing] = useState<Order | null>(linked);
+  const [open, setOpen] = useState(!!linked);
+
+  const href = (next: { status?: string; page?: number }) => {
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (next.status) params.set("status", next.status);
+    if (next.page && next.page > 1) params.set("page", String(next.page));
+    const query = params.toString();
+    return query ? `${pathname}?${query}` : pathname;
+  };
+
+  const tabs = [
+    { value: "", tab: "All", count: Object.values(counts).reduce((sum, count) => sum + count, 0) },
+    ...ADMIN_STATUSES.map((s) => ({ value: s.value as string, tab: s.tab as string, count: counts[s.value] ?? 0 })),
+  ];
+
+  return (
+    <div className="mt-6">
+      <SearchBox label="Search name or order number" initial={search} />
+
+      <nav aria-label="Filter orders" className="-mx-5 mt-5 overflow-x-auto border-b [scrollbar-width:none] border-line px-5 sm:mx-0 sm:px-0">
+        <ul className="flex gap-6">
+          {tabs.map((tab) => {
+            const active = tab.value === status;
+            const urgent = tab.count > 0 && (tab.value === "awaiting_confirmation" || tab.value === "paid");
+            return (
+              <li key={tab.value}>
+                <Link
+                  href={href({ status: tab.value })}
+                  scroll={false}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center gap-1.5 border-b-2 py-3 text-sm whitespace-nowrap ${
+                    active ? "border-ink font-medium text-ink" : "border-transparent text-muted hover:text-ink"
+                  }`}
+                >
+                  {tab.tab}
+                  <span className={`rounded-full px-1.5 text-xs tabular-nums ${urgent ? "bg-warning-soft text-warning" : "bg-sunken text-muted"}`}>
+                    {tab.count}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="mt-5">
+        {orders.length === 0 ? (
+          <EmptyState icon={<ReceiptIcon className="h-8 w-8" />} title={search ? "No orders found" : "No orders here"}>
+            {search ? "Check the spelling, or search for another name or order number." : "Orders will appear here when there are any."}
+          </EmptyState>
+        ) : (
+          <ul className="card divide-y divide-line">
+            {orders.map((order) => (
+              <li key={order.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewing(order);
+                    setOpen(true);
+                  }}
+                  className="flex w-full items-center gap-4 px-4 py-4 text-left hover:bg-sunken/50 sm:px-5"
+                >
+                  <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_10rem_7.5rem]">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{order.customerName}</span>
+                      <span className="block truncate text-[13px] text-muted">{order.number}</span>
+                    </span>
+                    <span className="order-3 min-w-0 text-[13px] text-muted md:order-none">
+                      <span className="block truncate">
+                        {order.items[0]?.productName}
+                        {order.items.length > 1 && ` + ${order.items.length - 1} more`}
+                      </span>
+                      <span className="block">{formatDateTime(order.createdAt)}</span>
+                    </span>
+                    <span className="order-4 justify-self-end md:order-none md:justify-self-start">
+                      <StatusBadge status={order.status} />
+                    </span>
+                    <span className="order-2 text-right text-sm font-medium tabular-nums md:order-none">
+                      {formatRupiah(order.subtotal + order.shippingCost)}
+                    </span>
+                  </span>
+                  <ChevronRightIcon className="hidden h-4 w-4 shrink-0 text-muted sm:block" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Pagination page={page} totalPages={totalPages} hrefFor={(p) => href({ status, page: p })} />
+      </div>
+
+      <Drawer open={open} onClose={() => setOpen(false)} title={viewing?.number ?? "Order"} widthClass="w-full max-w-lg">
+        {viewing && (
+          <OrderDetails key={`${viewing.id}-${viewing.status}`} order={viewing} emailsOn={emailsOn} onDone={() => setOpen(false)} />
+        )}
+      </Drawer>
     </div>
   );
 }

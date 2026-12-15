@@ -5,15 +5,22 @@ export function isEmailEnabled(): boolean {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
 
+/** Where the shop itself gets its email: new orders, payments to confirm and contact messages. */
+export function shopInbox(): string | null {
+  return process.env.CONTACT_EMAIL || process.env.SMTP_USER || null;
+}
+
 export async function sendEmail({
   to,
   subject,
   text,
+  html,
   replyTo,
 }: {
   to: string;
   subject: string;
   text: string;
+  html?: string;
   replyTo?: string;
 }): Promise<void> {
   const port = Number(process.env.SMTP_PORT) || 465;
@@ -31,6 +38,7 @@ export async function sendEmail({
     replyTo: replyTo ? { name: "", address: replyTo } : undefined,
     subject,
     text,
+    html,
   });
 }
 

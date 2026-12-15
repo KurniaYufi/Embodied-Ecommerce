@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { auth } from "@/auth";
+import { getSiteContent } from "@/lib/getSiteContent";
 import { prisma } from "@/lib/prisma";
 import MobileNav from "./MobileNav";
 import HeaderSearch from "./HeaderSearch";
@@ -14,14 +15,18 @@ import BrandMark from "./BrandMark";
 export type NavItem = { label: string; href: string };
 
 export default async function SiteHeader() {
-  const [session, categories] = await Promise.all([
+  const [session, content, categories] = await Promise.all([
     auth(),
+    getSiteContent(),
     prisma.category.findMany({
-      where: { products: { some: {} } },
+      // Everything in the store is womenswear, so "Women" would only repeat Shop All.
+      where: { products: { some: {} }, slug: { not: "women" } },
       orderBy: { name: "asc" },
       select: { name: true, slug: true },
     }),
   ]);
+
+  const { announcement, hero } = content;
 
   const navLinks: NavItem[] = [
     { label: "Shop All", href: "/collection" },
@@ -37,14 +42,18 @@ export default async function SiteHeader() {
 
   return (
     <>
-      <AnnouncementBar>
-        <span className="sm:hidden">The new collection is here.</span>
-        <span className="hidden sm:inline">The new collection is here. Discover pieces made to move with you.</span>{" "}
-        <Link href="/collection" className="underline underline-offset-2 hover:opacity-80">
-          Shop now
-        </Link>
-      </AnnouncementBar>
-      <HeaderShell>
+      {announcement.enabled && (
+        <AnnouncementBar>
+          <span className="sm:hidden">{announcement.shortText}</span>
+          <span className="hidden sm:inline">{announcement.text}</span>{" "}
+          {announcement.linkLabel && (
+            <Link href="/collection" className="underline underline-offset-2 hover:opacity-80">
+              {announcement.linkLabel}
+            </Link>
+          )}
+        </AnnouncementBar>
+      )}
+      <HeaderShell homeTone={hero.slides[0].tone}>
         <div className="container-wide relative flex h-16 items-center justify-between gap-4 lg:h-18">
           <div className="flex items-center gap-1 lg:hidden">
             <MobileNav links={navLinks} user={user} />

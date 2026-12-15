@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveShippingSettings, searchOrigins } from "@/app/actions/shipping";
+import { useToast } from "@/contexts/ToastContext";
+import NumberField from "./NumberField";
+import { Switch } from "./ui";
 import { COURIERS, PROVINCES, type ShippingArea, type ShippingMode } from "@/lib/shippingOptions";
 
 type Settings = {
@@ -14,14 +17,24 @@ type Settings = {
   fallbackRates: Record<string, number>;
 };
 
-const INPUT = "mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none";
-const LABEL = "text-[11px] uppercase tracking-wider text-neutral-700";
-
-const MODE_TEXT: Record<ShippingMode, string> = {
-  off: "Off. Customers are not charged for shipping.",
-  live: "On. Customers choose a courier and pay its current rate.",
-  fallback: "On, using your own rates per province. Courier rates are not set up yet or RajaOngkir is not answering.",
+const MODE: Record<ShippingMode, { tone: string; text: string }> = {
+  off: { tone: "alert-warning", text: "Shipping is off. Customers don't pay for delivery." },
+  live: { tone: "alert-success", text: "Shipping is on. Customers choose a courier and pay its current price." },
+  fallback: {
+    tone: "alert-warning",
+    text: "Shipping is on with your own prices. Courier prices are not set up yet, or the courier service is not answering right now.",
+  },
 };
+
+function Card({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
+  return (
+    <section className="card p-5 sm:p-6">
+      <h2 className="text-base font-medium">{title}</h2>
+      <p className="mt-1 text-sm text-muted">{text}</p>
+      <div className="mt-5 space-y-5">{children}</div>
+    </section>
+  );
+}
 
 export default function ShippingSettingsForm({
   mode,
@@ -33,6 +46,7 @@ export default function ShippingSettingsForm({
   initial: Settings | null;
 }) {
   const router = useRouter();
+  const { show } = useToast();
   const [enabled, setEnabled] = useState(initial?.enabled ?? false);
   const [origin, setOrigin] = useState<ShippingArea | null>(initial?.origin ?? null);
   const [couriers, setCouriers] = useState<string[]>(initial?.couriers ?? []);
@@ -45,7 +59,7 @@ export default function ShippingSettingsForm({
   const [areas, setAreas] = useState<ShippingArea[] | null>(null);
   const [originError, setOriginError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   const search = async () => {
@@ -68,7 +82,7 @@ export default function ShippingSettingsForm({
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setPending(true);
-    setResult(null);
+    setError(null);
     try {
       const saved = await saveShippingSettings({
         enabled,
@@ -82,102 +96,51 @@ export default function ShippingSettingsForm({
             .map(([province, cost]) => [province, Number(cost)]),
         ),
       });
-      setResult(saved.success ? { ok: true, text: "Saved." } : { ok: false, text: saved.error });
-      if (saved.success) router.refresh();
+      if (!saved.success) {
+        setError(saved.error);
+        return;
+      }
+      show("Shipping settings saved");
+      router.refresh();
     } catch {
-      setResult({ ok: false, text: "Something went wrong. Please try again." });
+      setError("Something went wrong. Please try again.");
     } finally {
       setPending(false);
     }
   };
 
   return (
-    <form onSubmit={save} className="mt-6 max-w-3xl space-y-8">
-      <p className="border border-neutral-200 bg-white px-4 py-3 text-sm">{MODE_TEXT[mode]}</p>
+    <form onSubmit={save} className="mt-6 max-w-3xl space-y-5">
+      <p className={`alert ${MODE[mode].tone}`}>{MODE[mode].text}</p>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-        Charge shipping at checkout
-      </label>
-
-      <section className="space-y-4">
-        <h2 className="font-serif text-xl">Your own rates</h2>
-        <p className="text-sm text-neutral-600">
-          Used when courier rates are not set up or not available, so customers can always check out. This rate is per order.
-        </p>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="fallback-rate" className={LABEL}>
-              Standard rate (Rp)
-            </label>
-            <input
-              id="fallback-rate"
-              type="number"
-              required
-              min={0}
-              value={fallbackRate}
-              onChange={(e) => setFallbackRate(e.target.value)}
-              className={INPUT}
-            />
-          </div>
-          <div>
-            <label htmlFor="default-weight" className={LABEL}>
-              Default packed weight per item (gram)
-            </label>
-            <input
-              id="default-weight"
-              type="number"
-              required
-              min={1}
-              max={50000}
-              value={defaultWeight}
-              onChange={(e) => setDefaultWeight(e.target.value)}
-              className={INPUT}
-            />
-            <p className="mt-1 text-xs text-neutral-500">For products without their own weight on the Products page.</p>
-          </div>
+      <section className="card flex items-center justify-between gap-5 p-5 sm:p-6">
+        <div>
+          <h2 className="text-base font-medium">Charge for shipping</h2>
+          <p className="mt-1 text-sm text-muted">Adds the delivery cost to the customer&apos;s total at checkout.</p>
         </div>
-        <details className="border border-neutral-200 bg-white px-4 py-3">
-          <summary className="cursor-pointer text-sm">Rates per province (optional, empty = standard rate)</summary>
-          <div className="mt-4 grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-            {PROVINCES.map((province) => (
-              <label key={province} className="flex items-center justify-between gap-3 text-sm">
-                {province}
-                <input
-                  type="number"
-                  min={0}
-                  placeholder={fallbackRate || "Standard"}
-                  value={provinceRates[province] ?? ""}
-                  onChange={(e) => setProvinceRates((rates) => ({ ...rates, [province]: e.target.value }))}
-                  className="w-28 border border-neutral-300 px-2 py-1 text-sm focus:border-neutral-900 focus:outline-none"
-                />
-              </label>
-            ))}
-          </div>
-        </details>
+        <Switch checked={enabled} onChange={setEnabled} label="Charge for shipping" />
       </section>
 
-      <section className="space-y-4">
-        <h2 className="font-serif text-xl">Courier rates (RajaOngkir)</h2>
+      <Card title="Courier prices" text="Prices come straight from the couriers, based on the customer's address and the parcel's weight.">
         {!hasApiKey && (
-          <p className="border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            No API key yet. Add RAJAONGKIR_API_KEY to the environment variables, then restart or redeploy the website.
+          <p className="alert alert-warning">
+            Not connected yet. Ask your website developer to add the RajaOngkir key (RAJAONGKIR_API_KEY).
           </p>
         )}
         <div>
-          <p className={LABEL}>Ship from</p>
+          <p className="label">Where do you send parcels from?</p>
           {origin ? (
-            <p className="mt-1 flex items-start justify-between gap-4 border border-neutral-200 bg-white px-3 py-2 text-sm">
+            <p className="flex items-start justify-between gap-4 border border-line bg-paper px-3.5 py-2.5 text-sm">
               {origin.label}
-              <button type="button" onClick={() => setOrigin(null)} className="shrink-0 underline underline-offset-4">
+              <button type="button" onClick={() => setOrigin(null)} className="link shrink-0">
                 Change
               </button>
             </p>
           ) : (
             <>
-              <div className="mt-1 flex gap-2">
+              <div className="flex gap-2">
                 <input
-                  aria-label="Search origin district or postal code"
+                  aria-label="District or postal code you send from"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => {
@@ -187,20 +150,19 @@ export default function ShippingSettingsForm({
                   }}
                   placeholder="District (kecamatan) or postal code"
                   disabled={!hasApiKey}
-                  className="w-full border border-neutral-300 bg-white px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none disabled:bg-neutral-100"
+                  className="input"
                 />
-                <button
-                  type="button"
-                  onClick={search}
-                  disabled={!hasApiKey || searching}
-                  className="shrink-0 border border-neutral-900 px-4 py-2 text-[11px] tracking-wider uppercase disabled:opacity-40"
-                >
+                <button type="button" onClick={search} disabled={!hasApiKey || searching} className="btn btn-secondary h-11 px-5">
                   {searching ? "Searching…" : "Search"}
                 </button>
               </div>
-              {originError && <p className="mt-2 text-xs text-rose-600">{originError}</p>}
+              {originError && (
+                <p role="alert" className="field-error">
+                  {originError}
+                </p>
+              )}
               {areas && (
-                <ul className="mt-2 max-h-60 divide-y divide-neutral-200 overflow-y-auto border border-neutral-300 bg-white">
+                <ul aria-label="Choose your area" className="mt-2 max-h-60 divide-y divide-line overflow-y-auto border border-line-strong bg-surface">
                   {areas.map((area) => (
                     <li key={area.id}>
                       <button
@@ -209,7 +171,7 @@ export default function ShippingSettingsForm({
                           setOrigin(area);
                           setAreas(null);
                         }}
-                        className="w-full px-3 py-2 text-left text-sm hover:bg-neutral-100"
+                        className="w-full px-3.5 py-2.5 text-left text-sm hover:bg-sunken"
                       >
                         {area.label}
                       </button>
@@ -221,12 +183,16 @@ export default function ShippingSettingsForm({
           )}
         </div>
         <fieldset>
-          <legend className={LABEL}>Couriers</legend>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <legend className="label">Which couriers do you use?</legend>
+          <div className="flex flex-wrap gap-2">
             {COURIERS.map((courier) => (
-              <label key={courier.code} className="flex items-center gap-2 text-sm">
+              <label
+                key={courier.code}
+                className="cursor-pointer border border-line-strong bg-surface px-4 py-2.5 text-sm select-none hover:border-ink has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+              >
                 <input
                   type="checkbox"
+                  className="sr-only"
                   checked={couriers.includes(courier.code)}
                   onChange={(e) =>
                     setCouriers((list) => (e.target.checked ? [...list, courier.code] : list.filter((code) => code !== courier.code)))
@@ -237,20 +203,53 @@ export default function ShippingSettingsForm({
             ))}
           </div>
         </fieldset>
-      </section>
+        <div className="sm:max-w-xs">
+          <label htmlFor="default-weight" className="label">
+            Standard weight of one packed item
+          </label>
+          <NumberField id="default-weight" required suffix="gram" maxDigits={5} value={defaultWeight} onValueChange={setDefaultWeight} />
+          <p className="field-hint">Used for products that don&apos;t have their own weight.</p>
+        </div>
+      </Card>
 
-      {result && (
-        <p role="status" className={`text-sm ${result.ok ? "text-green-700" : "text-rose-600"}`}>
-          {result.text}
+      <Card title="Backup price" text="Used per order when courier prices are not available, so customers can always check out.">
+        <div className="sm:max-w-xs">
+          <label htmlFor="fallback-rate" className="label">
+            Price for all provinces
+          </label>
+          <NumberField id="fallback-rate" required prefix="Rp" maxDigits={7} value={fallbackRate} onValueChange={setFallbackRate} />
+        </div>
+        <details className="border-t border-line pt-4">
+          <summary className="cursor-pointer text-sm">Set a different price per province (optional)</summary>
+          <p className="field-hint">Leave a province empty to use the price above.</p>
+          <div className="mt-4 grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+            {PROVINCES.map((province) => (
+              <label key={province} className="flex items-center justify-between gap-3 text-sm">
+                {province}
+                <NumberField
+                  prefix="Rp"
+                  maxDigits={7}
+                  placeholder="Same"
+                  value={provinceRates[province] ?? ""}
+                  onValueChange={(digits) => setProvinceRates((rates) => ({ ...rates, [province]: digits }))}
+                  wrapperClassName="w-36 shrink-0"
+                />
+              </label>
+            ))}
+          </div>
+        </details>
+      </Card>
+
+      {error && (
+        <p role="alert" className="alert alert-danger">
+          {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="bg-neutral-900 px-6 py-2.5 text-[11px] font-medium tracking-[0.2em] text-white uppercase disabled:opacity-60"
-      >
-        {pending ? "Saving…" : "Save"}
-      </button>
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:mx-0 sm:px-0">
+        <button type="submit" disabled={pending} className="btn btn-primary w-full sm:w-auto">
+          {pending ? "Saving…" : "Save changes"}
+        </button>
+      </div>
     </form>
   );
 }

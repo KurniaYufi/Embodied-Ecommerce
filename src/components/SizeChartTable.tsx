@@ -1,31 +1,68 @@
-import type { SizeChartRow } from "@/lib/sizeChart";
+import { MEASURES, type SizeChart, type SizeChartRow } from "@/lib/sizeChart";
 
-export default function SizeChartTable({ rows, caption }: { rows: SizeChartRow[]; caption: string }) {
+const LABELS = { bust: "Bust", waist: "Waist", hip: "Hip", length: "Length" };
+
+function cell(row: SizeChartRow, measure: (typeof MEASURES)[number]) {
+  const value = row[measure];
+  if (value === undefined) return "-";
+  return measure === "length" && row.lengthMin !== undefined ? `${row.lengthMin} to ${value} cm` : `${value} cm`;
+}
+
+/** Size chart with one table per piece, so a set shows its top and skirt separately. */
+export default function SizeChartTable({ chart, name }: { chart: SizeChart; name: string }) {
+  const parts = [...new Set(chart.rows.map((row) => row.part))];
+  const unevenHem = chart.rows.some((row) => row.lengthMin !== undefined);
+
   return (
-    <div className="overflow-x-auto border border-line">
-      <table className="w-full min-w-[20rem] text-left text-sm">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="bg-sunken">
-          <tr className="text-[11px] tracking-[0.14em] text-muted uppercase">
-            <th scope="col" className="px-4 py-3 font-medium">Size</th>
-            <th scope="col" className="px-4 py-3 font-medium">Bust</th>
-            <th scope="col" className="px-4 py-3 font-medium">Waist</th>
-            <th scope="col" className="px-4 py-3 font-medium">Length</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {rows.map((r) => (
-            <tr key={r.size}>
-              <th scope="row" className="px-4 py-3 font-medium text-ink">
-                {r.size}
-              </th>
-              <td className="px-4 py-3 text-ink-soft tabular-nums">{r.bust} cm</td>
-              <td className="px-4 py-3 text-ink-soft tabular-nums">{r.waist} cm</td>
-              <td className="px-4 py-3 text-ink-soft tabular-nums">{r.length} cm</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div>
+      <div className="space-y-5">
+        {parts.map((part) => {
+          const rows = chart.rows.filter((row) => row.part === part);
+          const measures = MEASURES.filter((measure) => rows.some((row) => row[measure] !== undefined));
+          return (
+            <div key={part ?? ""}>
+              {part && <p className="mb-2 text-sm font-medium text-ink">{part}</p>}
+              <div className="overflow-x-auto border border-line">
+                <table className="w-full whitespace-nowrap text-left sm:table-fixed text-sm">
+                  <caption className="sr-only">{`${name}${part ? `, ${part.toLowerCase()}` : ""}: measurements in centimetres`}</caption>
+                  <thead className="bg-sunken">
+                    <tr className="text-[11px] tracking-[0.14em] text-muted uppercase">
+                      <th scope="col" className="px-3 py-3 sm:px-4 font-medium">
+                        Size
+                      </th>
+                      {measures.map((measure) => (
+                        <th key={measure} scope="col" className="px-3 py-3 sm:px-4 font-medium">
+                          {LABELS[measure]}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {rows.map((row) => (
+                      <tr key={row.size}>
+                        <th scope="row" className="px-3 py-3 sm:px-4 font-medium text-ink">
+                          {row.size}
+                        </th>
+                        {measures.map((measure) => (
+                          <td key={measure} className="px-3 py-3 sm:px-4 text-ink-soft tabular-nums">
+                            {cell(row, measure)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[13px] text-muted">
+        {chart.basis === "around"
+          ? "Garment measurements. Width is measured all the way around."
+          : "Garment measurements, taken flat."}
+        {unevenHem && " The hem is uneven, so length runs from the shortest to the longest point."}
+      </p>
     </div>
   );
 }

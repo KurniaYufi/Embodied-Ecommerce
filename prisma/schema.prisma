@@ -90,7 +90,7 @@ model Product {
   image        String?
   /// Extra photos shown after the main image on the product page.
   images       String[] @default([])
-  /// Garment measurements: [{ size, bust, waist, length }] in cm, measured flat.
+  /// Garment measurements in cm, see src/lib/sizeChart.ts for the format.
   sizeChart    Json?    @map("size_chart")
   isBestseller Boolean  @default(false) @map("is_bestseller")
   isNew        Boolean  @default(false) @map("is_new")
@@ -139,6 +139,10 @@ model Order {
   paymentMethodId         Int?          @map("payment_method_id")
   paymentProofPath        String?       @map("payment_proof_path")
   paymentProofUploadedAt  DateTime?     @map("payment_proof_uploaded_at")
+  /// Courier receipt number (resi), filled in when the parcel is shipped.
+  trackingNumber          String?       @map("tracking_number")
+  /// Whether the items are currently subtracted from the product stock. False on orders from before this existed.
+  stockTaken              Boolean       @default(false) @map("stock_taken")
   createdAt               DateTime      @default(now()) @map("created_at")
   updatedAt               DateTime      @updatedAt @map("updated_at")
 
@@ -251,4 +255,13 @@ model ShippingCache {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("shipping_cache")
+}
+
+/// Website texts and photos edited on the admin Website page, one row per section (see src/lib/siteContent.ts).
+model SiteContent {
+  key       String   @id
+  data      Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("site_content")
 }

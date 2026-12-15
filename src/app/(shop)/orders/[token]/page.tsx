@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
-import { cancelDueToExpiredPayment, paymentDeadline } from "@/lib/orders";
+import { cancelExpiredOrders, paymentDeadline } from "@/lib/orders";
 import { formatRupiah } from "@/lib/format";
 import { STATUS_BADGE_CLASS, STATUS_LABELS, STATUS_MESSAGES } from "@/lib/orderStatus";
 import ProductImage from "@/components/ProductImage";
@@ -30,11 +30,11 @@ export default async function OrderStatusPage({
   const existing = await prisma.order.findUnique({ where: { accessToken: token } });
   if (!existing) notFound();
 
-  await cancelDueToExpiredPayment(existing);
+  await cancelExpiredOrders(existing.id);
 
   const order = await prisma.order.findUniqueOrThrow({
     where: { accessToken: token },
-    include: { items: true, paymentMethod: { select: { name: true } } },
+    include: { items: true, paymentMethod: { select: { id: true, name: true } } },
   });
 
   const session = await auth();
@@ -183,12 +183,16 @@ export default async function OrderStatusPage({
               <p>{order.customerPhone}</p>
               {order.customerEmail && <p>{order.customerEmail}</p>}
               <p className="whitespace-pre-line">{order.shippingAddress}</p>
-              {order.shippingArea && <p>{order.shippingArea}</p>}
             </address>
             {order.shippingCourier && (
               <p className="mt-3 border-t border-line pt-3 text-sm text-muted">
                 {order.shippingCourier}
                 {order.shippingEtd && ` · Estimated ${order.shippingEtd}`}
+              </p>
+            )}
+            {order.trackingNumber && (
+              <p className="mt-2 text-sm">
+                Tracking number: <span className="font-medium tracking-wide break-all select-all">{order.trackingNumber}</span>
               </p>
             )}
             {order.notes && <p className="mt-3 border-t border-line pt-3 text-sm text-muted">Notes: {order.notes}</p>}
@@ -205,7 +209,7 @@ export default async function OrderStatusPage({
                 paymentMethods={paymentMethods}
                 total={total}
                 hasExistingProof={!!order.paymentProofPath}
-                currentMethodName={order.paymentMethod?.name ?? null}
+                currentMethod={order.paymentMethod}
               />
             ) : (
               <div className="card p-6 text-sm">

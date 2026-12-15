@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getSiteContent } from "@/lib/getSiteContent";
+import { toParagraphs } from "@/lib/siteContent";
 import { parseSizeChart } from "@/lib/sizeChart";
 import SizeChartTable from "@/components/SizeChartTable";
 
@@ -14,15 +16,26 @@ const SECTIONS = [
   { id: "contact", label: "Contact" },
 ];
 
+function Paragraphs({ text }: { text: string }) {
+  return (
+    <div className="mt-4 space-y-4 text-[15px] leading-relaxed text-ink-soft">
+      {toParagraphs(text).map((paragraph, i) => (
+        <p key={i}>{paragraph}</p>
+      ))}
+    </div>
+  );
+}
+
 export default async function HelpPage() {
+  const { help } = await getSiteContent();
   const products = await prisma.product.findMany({
     where: { sizeChart: { not: Prisma.DbNull } },
     orderBy: { name: "asc" },
     select: { slug: true, name: true, sizeChart: true },
   });
   const charts = products
-    .map((p) => ({ slug: p.slug, name: p.name, rows: parseSizeChart(p.sizeChart) }))
-    .filter((p) => p.rows.length > 0);
+    .map((p) => ({ slug: p.slug, name: p.name, chart: parseSizeChart(p.sizeChart) }))
+    .filter((p) => p.chart !== null);
 
   return (
     <div className="container-page py-10 lg:py-14">
@@ -50,9 +63,7 @@ export default async function HelpPage() {
             <h2 id="sizing-heading" className="display text-4xl">
               Sizing Guide
             </h2>
-            <p className="mt-4 text-[15px] leading-relaxed text-ink-soft">
-              Each piece comes in two sizes, S-M and M-L. Measurements below are taken with the garment laid flat.
-            </p>
+            <Paragraphs text={help.sizing} />
             {charts.map((p) => (
               <div key={p.slug} className="mt-8">
                 <h3 className="text-[13px] font-medium tracking-[0.14em] text-ink uppercase">
@@ -61,7 +72,7 @@ export default async function HelpPage() {
                   </Link>
                 </h3>
                 <div className="mt-3">
-                  <SizeChartTable rows={p.rows} caption={`${p.name} measurements in centimetres`} />
+                  <SizeChartTable chart={p.chart!} name={p.name} />
                 </div>
               </div>
             ))}
@@ -71,28 +82,24 @@ export default async function HelpPage() {
             <h2 id="shipping-heading" className="display text-4xl">
               Shipping
             </h2>
-            <div className="mt-4 space-y-4 text-[15px] leading-relaxed text-ink-soft">
-              <p>We ship across Indonesia. Your order is prepared and handed to the courier once your payment has been confirmed.</p>
-              <p>
-                Delivery times depend on your location and the courier. You can follow the progress of your order from your order page at any
-                time.
-              </p>
-              <p>Please make sure your address and phone number are complete and correct at checkout.</p>
-            </div>
+            <p className="mt-4 text-[15px] leading-relaxed text-ink-soft">
+              Read how we process and ship your order, and how shipping fees are calculated.{" "}
+              <Link href="/shipping-information" className="link text-ink">
+                Read more
+              </Link>
+            </p>
           </section>
 
           <section id="returns" aria-labelledby="returns-heading">
             <h2 id="returns-heading" className="display text-4xl">
               Returns &amp; Exchanges
             </h2>
-            <div className="mt-4 space-y-4 text-[15px] leading-relaxed text-ink-soft">
-              <p>
-                We hope you love your order. If something isn&apos;t quite right, please contact us as soon as you receive it and include your
-                order number.
-              </p>
-              <p>Items should be unworn, unwashed and in their original condition, with all tags still attached.</p>
-              <p>We&apos;ll review your request and let you know the next steps.</p>
-            </div>
+            <p className="mt-4 text-[15px] leading-relaxed text-ink-soft">
+              Read what to do when an item arrives damaged or incorrect.{" "}
+              <Link href="/returns-and-exchanges" className="link text-ink">
+                Read more
+              </Link>
+            </p>
           </section>
 
           <section id="contact" aria-labelledby="contact-heading" className="card p-6 sm:p-8">

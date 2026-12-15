@@ -1,15 +1,14 @@
 "use server";
 
 import { z } from "zod";
-import { after } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { generateAccessToken, generateOrderNumber } from "@/lib/orderCode";
 import { MAX_QTY_PER_LINE, cartLineKey } from "@/lib/cart";
-import { formatRupiah } from "@/lib/format";
-import { isEmailEnabled, sendEmail, siteUrl } from "@/lib/mailer";
-import { PAYMENT_TIMEOUT_MINUTES } from "@/lib/orders";
+import { notifyOrder } from "@/lib/orderEmails";
+import { cancelExpiredOrders, takeStock } from "@/lib/orders";
 import { resolveShipping } from "@/lib/shipping";
+import { PROVINCES } from "@/lib/shippingOptions";
 
 const HOUR_MS = 60 * 60 * 1000;
 /** Anyone can order without an account, so cap how many orders one contact can place. */
@@ -37,7 +36,12 @@ const checkoutSchema = z.object({
     .min(1, "Phone number is required.")
     .max(30)
     .regex(/^\+?[0-9\s-]{8,20}$/, "Enter a valid phone number (8–20 digits)."),
-  shippingAddress: z.string().trim().min(10, "Please enter your full shipping address.").max(1000),
+  street: z.string().trim().min(5, "Enter your street and house number.").max(500),
+  district: z.string().trim().min(1, "District is required.").max(100),
+  city: z.string().trim().min(1, "City is required.").max(100),
+  province: z.string().refine((value) => PROVINCES.includes(value), "Choose your province."),
+  postalCode: z.string().trim().regex(/^\d{5}$/, "Enter a 5-digit postal code."),
+  paymentMethodId: z.number().int().positive().nullable(),
   notes: z.string().trim().max(500).optional().nullable(),
   items: z.array(cartItemSchema),
   shipping: shippingSchema.nullish(),
@@ -66,7 +70,8 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
     return { success: false, error: "Please check the highlighted fields.", fieldErrors };
   }
 
-  const { customerName, customerEmail, customerPhone, shippingAddress, notes, items } = parsed.data;
+  const { customerName, customerEmail, customerPhone, street, district, city, province, postalCode, paymentMethodId, notes, items } =
+    parsed.data;
   if (items.length === 0) {
     return { success: false, error: "Your bag is empty." };
   }
@@ -77,6 +82,16 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
   if (recentOrders >= MAX_ORDERS_PER_CONTACT_PER_HOUR) {
     return { success: false, error: "You've placed several orders already. Please try again in an hour or contact us." };
   }
+
+  // Null is only fine while the shop has no active payment method at all.
+  const matching = await prisma.paymentMethod.count({ where: { isActive: true, ...(paymentMethodId && { id: paymentMethodId }) } });
+  if (paymentMethodId ? matching === 0 : matching > 0) {
+    const error = "Please choose another payment method.";
+    return { success: false, error, fieldErrors: { payment: error } };
+  }
+
+  // Unpaid orders that ran out of time give their items back first.
+  await cancelExpiredOrders();
 
   const ids = [...new Set(items.map((i) => i.id).filter((id): id is number => id !== null))];
   const products = await prisma.product.findMany({
@@ -159,6 +174,7 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
   const shipping = await resolveShipping(
     parsed.data.shipping ?? null,
     lineItems.map((item) => ({ id: item.productId, qty: item.quantity })),
+    { province, postalCode },
   );
   if (!shipping.ok) {
     return {
@@ -170,33 +186,47 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
   }
 
   const session = await auth();
-  const order = await prisma.order.create({
-    data: {
-      userId: session?.user ? Number(session.user.id) : null,
-      number: generateOrderNumber(),
-      accessToken: generateAccessToken(),
-      customerName,
-      customerEmail,
-      customerPhone,
-      shippingAddress,
-      notes: notes || null,
-      subtotal,
-      ...shipping.data,
-      items: { create: lineItems },
-    },
-  });
-
-  // The order exists already, so a mail problem must not fail the checkout.
-  if (isEmailEnabled()) {
-    after(() =>
-      sendEmail({
-        to: customerEmail,
-        subject: `Your Embodied order ${order.number}`,
-        text: `Thank you for your order, ${customerName}.\n\nOrder number: ${order.number}\nTotal: ${formatRupiah(order.subtotal + order.shippingCost)}\n\nPay within ${PAYMENT_TIMEOUT_MINUTES} minutes and follow your order here:\n${siteUrl()}/orders/${order.accessToken}\n\nKeep this link private. Anyone who has it can see your order.`,
-      }).catch((error) => console.error("Could not send order email", error)),
-    );
+  let soldOutId: number | null = null;
+  const order = await prisma
+    .$transaction(async (tx) => {
+      const lines = [...requestedPerProduct].map(([productId, quantity]) => ({ productId, quantity }));
+      soldOutId = await takeStock(tx, lines);
+      if (soldOutId !== null) throw new Error("Sold out during checkout");
+      return tx.order.create({
+        data: {
+          userId: session?.user ? Number(session.user.id) : null,
+          number: generateOrderNumber(),
+          accessToken: generateAccessToken(),
+          customerName,
+          customerEmail,
+          customerPhone,
+          shippingAddress: `${street}\n${district}, ${city}\n${province} ${postalCode}`,
+          paymentMethodId,
+          notes: notes || null,
+          subtotal,
+          ...shipping.data,
+          stockTaken: true,
+          items: { create: lineItems },
+        },
+      });
+    })
+    .catch((error) => {
+      if (soldOutId === null) throw error;
+      return null;
+    });
+  if (!order) {
+    // Someone else bought the last ones between the check above and now.
+    const message = "Someone just bought the last of these. Please lower the quantity or remove it.";
+    return {
+      success: false,
+      error: "Some items in your bag need attention before you can continue.",
+      itemErrors: Object.fromEntries(
+        items.filter((item) => item.id === soldOutId).map((item) => [cartLineKey(item.id, item.size), message]),
+      ),
+    };
   }
 
+  notifyOrder("placed", order.id);
   return { success: true, accessToken: order.accessToken };
 }
 
@@ -204,6 +234,7 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
 export async function getCartProducts(ids: number[]) {
   const clean = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))].slice(0, 100);
   if (clean.length === 0) return [];
+  await cancelExpiredOrders();
   const products = await prisma.product.findMany({
     where: { id: { in: clean } },
     select: {

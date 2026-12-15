@@ -1,6 +1,10 @@
+import type { Metadata } from "next";
 import ShippingSettingsForm from "@/components/admin/ShippingSettingsForm";
+import { PageHeader } from "@/components/admin/ui";
 import { hasRajaOngkirKey } from "@/lib/rajaongkir";
 import { getShippingMode, getShippingSettings } from "@/lib/shipping";
+
+export const metadata: Metadata = { title: "Shipping" };
 
 export default async function SellerShippingPage() {
   const settings = await getShippingSettings();
@@ -8,7 +12,7 @@ export default async function SellerShippingPage() {
 
   return (
     <div>
-      <h1 className="font-serif text-3xl">Shipping</h1>
+      <PageHeader title="Shipping" description="What customers pay for delivery." />
       <ShippingSettingsForm
         mode={mode}
         hasApiKey={hasRajaOngkirKey()}

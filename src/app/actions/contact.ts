@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isEmailEnabled, sendEmail } from "@/lib/mailer";
+import { isEmailEnabled, sendEmail, shopInbox } from "@/lib/mailer";
 
 const contactSchema = z.object({
   name: z.string().trim().min(1, "Please enter your name.").max(255),
@@ -51,7 +51,7 @@ export async function sendContactMessage(input: unknown): Promise<ContactResult>
   revalidatePath("/seller/messages");
 
   // The message is already saved, so a mail problem must not fail the form.
-  const inbox = process.env.CONTACT_EMAIL;
+  const inbox = shopInbox();
   if (inbox && isEmailEnabled()) {
     after(() =>
       sendEmail({

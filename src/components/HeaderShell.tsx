@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { getHeroTone, getServerHeroTone, subscribeHeroTone, type HeroTone } from "@/lib/heroTone";
 
 const SCROLL_THRESHOLD = 8;
-/** Pages that open with a full-width photo behind the header, and the tone of the first photo. */
-const PHOTO_HEADER_PATHS: Record<string, HeroTone> = { "/": "light", "/about": "dark" };
+/** Pages that open with a full-width photo behind the header (PageHero). */
+const PHOTO_PAGES = ["/about", "/find-us", "/shipping-information", "/terms-and-conditions", "/returns-and-exchanges"];
 
 function subscribe(callback: () => void) {
   window.addEventListener("scroll", callback, { passive: true });
@@ -21,11 +21,11 @@ const getServerScrolled = () => false;
  * appears it uses light text on dark photos (`data-tone="light"`) and dark text on light ones
  * (`data-tone="on-paper"`, also in dark mode).
  */
-export default function HeaderShell({ children }: { children: React.ReactNode }) {
+export default function HeaderShell({ homeTone, children }: { homeTone: HeroTone; children: React.ReactNode }) {
   const pathname = usePathname();
   const scrolled = useSyncExternalStore(subscribe, getScrolled, getServerScrolled);
   const slideTone = useSyncExternalStore(subscribeHeroTone, getHeroTone, getServerHeroTone);
-  const firstTone = PHOTO_HEADER_PATHS[pathname];
+  const firstTone = pathname === "/" ? homeTone : PHOTO_PAGES.includes(pathname) ? "dark" : null;
   const photo = firstTone && !scrolled ? (slideTone ?? firstTone) : null;
 
   return (

@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { formatRupiah } from "@/lib/format";
 import { uploadPaymentProof } from "@/app/actions/orders";
 import { useToast } from "@/contexts/ToastContext";
+import { MAX_UPLOAD_BYTES, shrinkImage } from "@/lib/shrinkImage";
+import PaymentLogo from "./PaymentLogo";
 import { CheckIcon, CopyIcon } from "./Icons";
 
 type PaymentMethod = {
@@ -22,10 +24,10 @@ type Props = {
   paymentMethods: PaymentMethod[];
   total: number;
   hasExistingProof: boolean;
-  currentMethodName: string | null;
+  /** Chosen at checkout, or with an earlier proof. */
+  currentMethod: { id: number; name: string } | null;
 };
 
-const MAX_BYTES = 5 * 1024 * 1024;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
 
 function CopyButton({ value, label }: { value: string; label: string }) {
@@ -52,11 +54,13 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
-export default function PaymentProofUpload({ token, paymentMethods, total, hasExistingProof, currentMethodName }: Props) {
+export default function PaymentProofUpload({ token, paymentMethods, total, hasExistingProof, currentMethod }: Props) {
   const router = useRouter();
   const fileId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(paymentMethods[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<number | null>(
+    (paymentMethods.find((pm) => pm.id === currentMethod?.id) ?? paymentMethods[0])?.id ?? null,
+  );
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,11 +84,6 @@ export default function PaymentProofUpload({ token, paymentMethods, total, hasEx
       setError("Please choose a JPG, PNG, WEBP or HEIC image.");
       return;
     }
-    if (f && f.size > MAX_BYTES) {
-      resetFile();
-      setError("The image must be 5MB or smaller.");
-      return;
-    }
     if (preview) URL.revokeObjectURL(preview);
     setFile(f);
     setPreview(f ? URL.createObjectURL(f) : null);
@@ -104,12 +103,16 @@ export default function PaymentProofUpload({ token, paymentMethods, total, hasEx
       return;
     }
 
-    const formData = new FormData();
-    formData.set("payment_method_id", String(selectedId));
-    formData.set("proof", file);
-
     setPending(true);
     try {
+      const image = await shrinkImage(file);
+      if (image.size > MAX_UPLOAD_BYTES) {
+        setError("This image is too large. Please upload a screenshot instead.");
+        return;
+      }
+      const formData = new FormData();
+      formData.set("payment_method_id", String(selectedId));
+      formData.set("proof", image);
       const result = await uploadPaymentProof(token, formData);
       if (!result.success) {
         setError(result.error);
@@ -142,7 +145,7 @@ export default function PaymentProofUpload({ token, paymentMethods, total, hasEx
       <h2 className="display text-2xl">{hasExistingProof ? "Payment received" : "Pay for your order"}</h2>
       {hasExistingProof && (
         <p className="mt-2 text-sm text-muted">
-          We have your proof{currentMethodName ? ` (${currentMethodName})` : ""}. You can replace it below if you uploaded the wrong image.
+          We have your proof{currentMethod ? ` (${currentMethod.name})` : ""}. You can replace it below if you uploaded the wrong image.
         </p>
       )}
 
@@ -155,7 +158,7 @@ export default function PaymentProofUpload({ token, paymentMethods, total, hasEx
       </div>
 
       <fieldset className="mt-6">
-        <legend className="label">1. Choose a payment method</legend>
+        <legend className="label">1. Payment method</legend>
         <div className="mt-2 space-y-2">
           {paymentMethods.map((pm) => (
             <label
@@ -173,7 +176,7 @@ export default function PaymentProofUpload({ token, paymentMethods, total, hasEx
                 className="h-4 w-4 accent-ink"
               />
               <span className="flex-1 font-medium text-ink">{pm.name}</span>
-              <span className="text-[11px] tracking-wider text-muted uppercase">{pm.type === "qris" ? "QRIS" : "Bank transfer"}</span>
+              <PaymentLogo type={pm.type} name={pm.name} />
             </label>
           ))}
         </div>
@@ -226,7 +229,7 @@ export default function PaymentProofUpload({ token, paymentMethods, total, hasEx
           <span className="min-w-0 flex-1 text-sm">
             <span className="block truncate text-ink">{file ? file.name : "Choose an image"}</span>
             <span className="text-[12px] text-muted">
-              {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : "JPG, PNG, WEBP or HEIC · max 5MB"}
+              {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : "JPG, PNG, WEBP or HEIC"}
             </span>
           </span>
         </label>

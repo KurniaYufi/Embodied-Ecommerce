@@ -3,66 +3,138 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import LogoutButtonClientForm from "./LogoutButtonClientForm";
+import { logoutAction } from "@/app/actions/logout";
+import BrandMark from "./BrandMark";
+import Drawer from "./Drawer";
+import {
+  CardIcon,
+  ExternalIcon,
+  HangerIcon,
+  HomeIcon,
+  LogoutIcon,
+  MailIcon,
+  MenuIcon,
+  PhotoIcon,
+  ReceiptIcon,
+  TagIcon,
+  TruckIcon,
+} from "./Icons";
 
-const navItems = [
-  { label: "Dashboard", href: "/dashboard" },
-  { label: "Products", href: "/seller/products", group: "Master Data" },
-  { label: "Categories", href: "/seller/categories", group: "Master Data" },
-  { label: "Transactions", href: "/seller/transactions" },
-  { label: "Messages", href: "/seller/messages" },
-  { label: "Shipping", href: "/seller/shipping" },
-  { label: "Payment Methods", href: "/seller/payment-methods" },
+const GROUPS = [
+  {
+    label: "Daily work",
+    items: [
+      { label: "Home", href: "/dashboard", icon: HomeIcon },
+      { label: "Orders", href: "/seller/transactions", icon: ReceiptIcon },
+      { label: "Messages", href: "/seller/messages", icon: MailIcon },
+    ],
+  },
+  {
+    label: "Catalogue",
+    items: [
+      { label: "Products", href: "/seller/products", icon: HangerIcon },
+      { label: "Categories", href: "/seller/categories", icon: TagIcon },
+    ],
+  },
+  {
+    label: "Store settings",
+    items: [
+      { label: "Website", href: "/seller/website", icon: PhotoIcon },
+      { label: "Shipping", href: "/seller/shipping", icon: TruckIcon },
+      { label: "Payment methods", href: "/seller/payment-methods", icon: CardIcon },
+    ],
+  },
 ];
 
-export default function AdminSidebar({ userName, userEmail }: { userName: string; userEmail: string }) {
+const LINK = "flex items-center gap-3 px-3 py-2.5 text-sm transition-colors";
+
+type Props = {
+  userName: string;
+  userEmail: string;
+  /** Orders waiting for the shop: payments to confirm and parcels to ship. */
+  ordersToDo: number;
+};
+
+export default function AdminSidebar({ userName, userEmail, ordersToDo }: Props) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
 
   const nav = (
-    <nav className="flex flex-1 flex-col gap-1 p-4 text-sm">
-      {navItems.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          onClick={() => setMobileOpen(false)}
-          className={`px-3 py-2 ${
-            pathname === item.href || pathname.startsWith(item.href + "/")
-              ? "bg-neutral-900 text-white"
-              : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
-          }`}
-        >
-          {item.label}
-        </Link>
+    <nav aria-label="Admin" className="space-y-6 p-4">
+      {GROUPS.map((group) => (
+        <div key={group.label}>
+          <p className="px-3 pb-2 text-xs text-muted">{group.label}</p>
+          <ul className="space-y-0.5">
+            {group.items.map(({ label, href, icon: Icon }) => {
+              const active = pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    onClick={close}
+                    aria-current={active ? "page" : undefined}
+                    className={`${LINK} ${active ? "bg-ink text-paper" : "text-ink-soft hover:bg-sunken hover:text-ink"}`}
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    {label}
+                    {href === "/seller/transactions" && ordersToDo > 0 && (
+                      <span className="ml-auto min-w-6 rounded-full bg-warning-soft px-2 py-0.5 text-center text-xs font-medium text-warning tabular-nums">
+                        {ordersToDo}
+                        <span className="sr-only"> to do</span>
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ))}
     </nav>
   );
 
+  const account = (
+    <>
+      <p className="truncate px-3 text-sm font-medium">{userName}</p>
+      <p className="truncate px-3 text-xs text-muted">{userEmail}</p>
+      <div className="mt-2">
+        <a href="/" target="_blank" className={`${LINK} text-ink-soft hover:bg-sunken hover:text-ink`}>
+          <ExternalIcon className="h-5 w-5 shrink-0" />
+          View store
+        </a>
+        <form action={logoutAction}>
+          <button type="submit" className={`${LINK} w-full text-ink-soft hover:bg-sunken hover:text-ink`}>
+            <LogoutIcon className="h-5 w-5 shrink-0" />
+            Log out
+          </button>
+        </form>
+      </div>
+    </>
+  );
+
   return (
     <>
-      <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3 lg:hidden dark:border-neutral-800">
-        <Link href="/dashboard" className="text-xs font-medium tracking-[0.25em] uppercase">
-          Embodied
-        </Link>
-        <button type="button" onClick={() => setMobileOpen((v) => !v)} aria-label="Toggle menu">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-5 w-5">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5" />
-          </svg>
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-paper px-4 py-2 lg:hidden">
+        <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="icon-btn -ml-2">
+          <MenuIcon />
+          {ordersToDo > 0 && <span aria-hidden className="absolute top-2 right-1.5 h-2 w-2 rounded-full bg-danger" />}
         </button>
-      </div>
-
-      {mobileOpen && <div className="border-b border-neutral-200 lg:hidden dark:border-neutral-800">{nav}</div>}
-
-      <aside className="hidden w-56 flex-shrink-0 flex-col border-r border-neutral-200 lg:flex dark:border-neutral-800">
-        <Link href="/dashboard" className="px-6 py-6 text-xs font-medium tracking-[0.25em] uppercase">
-          Embodied
+        <Link href="/dashboard" aria-label="Embodied admin home">
+          <BrandMark className="h-5" />
         </Link>
+        <span aria-hidden className="w-8" />
+      </header>
+      <Drawer open={open} onClose={close} title="Menu" side="left" widthClass="w-[84%] max-w-xs" footer={<div className="-mx-2">{account}</div>}>
         {nav}
-        <div className="border-t border-neutral-200 p-4 text-xs dark:border-neutral-800">
-          <p className="font-medium text-neutral-900 dark:text-neutral-100">{userName}</p>
-          <p className="text-neutral-500">{userEmail}</p>
-          <LogoutButtonClientForm />
-        </div>
+      </Drawer>
+
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
+        <Link href="/dashboard" aria-label="Embodied admin home" className="self-start px-7 pt-7 pb-3">
+          <BrandMark className="h-5" />
+        </Link>
+        <div className="flex-1 overflow-y-auto">{nav}</div>
+        <div className="border-t border-line p-4">{account}</div>
       </aside>
     </>
   );

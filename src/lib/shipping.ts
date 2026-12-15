@@ -4,6 +4,8 @@ import { RajaOngkirUnavailable, fetchAreas, fetchRates, hasRajaOngkirKey } from 
 import {
   COURIERS,
   PROVINCES,
+  isPostalCode,
+  parseArea,
   type ShippingArea,
   type ShippingChoice,
   type ShippingMode,
@@ -114,7 +116,11 @@ type OrderShipping = {
 export type ResolvedShipping = { ok: true; data: OrderShipping } | { ok: false; error: string; useFallback?: boolean };
 
 /** Works out what an order is charged for shipping. The price sent by the browser is never trusted. */
-export async function resolveShipping(choice: ShippingChoice | null, items: { id: number; qty: number }[]): Promise<ResolvedShipping> {
+export async function resolveShipping(
+  choice: ShippingChoice | null,
+  items: { id: number; qty: number }[],
+  address: { province: string; postalCode: string },
+): Promise<ResolvedShipping> {
   const settings = await getShippingSettings();
   if (!settings?.enabled) {
     return { ok: true, data: { shippingCost: 0, shippingCourier: null, shippingEtd: null, shippingArea: null } };
@@ -126,7 +132,7 @@ export async function resolveShipping(choice: ShippingChoice | null, items: { id
   if (choice.type === "fallback") {
     const allowed = !canUseLiveRates(settings) || (await readCache(OUTAGE_KEY, FALLBACK_GRACE));
     const cost = getFallbackRates(settings)[choice.province];
-    if (!allowed || cost === undefined) return { ok: false, error: "Please refresh the page and choose a delivery option again." };
+    if (!allowed || cost === undefined || choice.province !== address.province) return { ok: false, error: "Please refresh the page and choose a delivery option again." };
     if (cost !== choice.cost) return changed;
     return {
       ok: true,
@@ -135,7 +141,11 @@ export async function resolveShipping(choice: ShippingChoice | null, items: { id
   }
 
   const [label, weight] = await Promise.all([getAreaLabel(choice.areaId), getOrderWeight(settings, items)]);
-  if (!label) return { ok: false, error: "Please search for your delivery area again." };
+  // The rate must belong to the address the order is sent to.
+  const area = label ? parseArea(label) : null;
+  if (!area || (isPostalCode(area.postalCode) && area.postalCode !== address.postalCode)) {
+    return { ok: false, error: "Please check your postal code and choose a delivery option again." };
+  }
   const rates = await getRates(settings, choice.areaId, weight);
   if (rates === null) {
     return { ok: false, error: "Courier rates are unavailable right now. Please choose your province instead.", useFallback: true };
@@ -144,7 +154,7 @@ export async function resolveShipping(choice: ShippingChoice | null, items: { id
   if (!option || option.cost !== choice.cost) return changed;
   return {
     ok: true,
-    data: { shippingCost: option.cost, shippingCourier: option.courier, shippingEtd: option.etd, shippingArea: label },
+    data: { shippingCost: option.cost, shippingCourier: option.courier, shippingEtd: option.etd, shippingArea: `${area.district}, ${area.city}, ${area.postalCode}` },
   };
 }
 

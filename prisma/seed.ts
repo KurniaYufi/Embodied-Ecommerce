@@ -60,7 +60,15 @@ async function main() {
         "A two-piece in soft champagne: a camisole with floral embroidered lace cups, thin straps and a tie front, paired with an asymmetric midi skirt layered with a sheer overlay at the hip. Wear it together, or style each piece on its own.",
       price: 750000,
       photos: 6,
-      sizeChart: undefined,
+      sizeChart: {
+        basis: "around",
+        rows: [
+          { part: "Top", size: "S-M", bust: 82, waist: 67, length: 50 },
+          { part: "Top", size: "M-L", bust: 88, waist: 73, length: 51 },
+          { part: "Skirt", size: "S-M", waist: 80, hip: 95, length: 80, lengthMin: 65 },
+          { part: "Skirt", size: "M-L", waist: 86, hip: 101, length: 81, lengthMin: 66 },
+        ],
+      },
     },
     {
       slug: "monroe-pants",

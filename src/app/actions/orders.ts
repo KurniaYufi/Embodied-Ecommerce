@@ -4,7 +4,8 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { cancelDueToExpiredPayment } from "@/lib/orders";
+import { cancelExpiredOrders } from "@/lib/orders";
+import { notifyOrder } from "@/lib/orderEmails";
 import { normalizePhone } from "@/lib/phone";
 import { deleteUpload, saveUpload } from "@/lib/uploads";
 
@@ -59,7 +60,7 @@ export async function uploadPaymentProof(token: string, formData: FormData): Pro
   const order = await prisma.order.findUnique({ where: { accessToken: token } });
   if (!order) return { success: false, error: "Order not found." };
 
-  await cancelDueToExpiredPayment(order);
+  await cancelExpiredOrders(order.id);
   const fresh = await prisma.order.findUniqueOrThrow({ where: { accessToken: token } });
 
   if (!["pending_payment", "awaiting_confirmation"].includes(fresh.status)) {
@@ -84,14 +85,11 @@ export async function uploadPaymentProof(token: string, formData: FormData): Pro
     return { success: false, error: "That payment method is no longer available. Please choose another." };
   }
 
-  if (fresh.paymentProofPath) {
-    await deleteUpload(fresh.paymentProofPath);
-  }
-
   const path = await saveUpload(file, "payment-proofs");
 
-  await prisma.order.update({
-    where: { id: fresh.id },
+  // The shop may have handled or cancelled the order during the upload.
+  const updated = await prisma.order.updateMany({
+    where: { id: fresh.id, status: fresh.status },
     data: {
       paymentMethodId,
       paymentProofPath: path,
@@ -99,6 +97,12 @@ export async function uploadPaymentProof(token: string, formData: FormData): Pro
       status: "awaiting_confirmation",
     },
   });
+  if (updated.count === 0) {
+    await deleteUpload(path);
+    return { success: false, error: "This order just changed. Please refresh the page." };
+  }
+  if (fresh.paymentProofPath) await deleteUpload(fresh.paymentProofPath);
+  notifyOrder(fresh.paymentProofPath ? "proof_replaced" : "proof_uploaded", fresh.id);
 
   revalidatePath(`/orders/${token}`);
   revalidatePath("/seller/transactions");

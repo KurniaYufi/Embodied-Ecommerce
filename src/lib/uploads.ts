@@ -17,6 +17,11 @@ function isBlobUrl(url: string): boolean {
   return /^https:\/\/[^/]+\.blob\.vercel-storage\.com\//.test(url);
 }
 
+/** True for files uploaded through the site, false for images that ship with the code. */
+export function isUpload(url: string): boolean {
+  return isBlobUrl(url) || /^\/uploads\/[\w-]+\/[\w.-]+$/.test(url);
+}
+
 export async function saveUpload(file: File, directory: string): Promise<string> {
   const ext = (path.extname(file.name) || "").toLowerCase();
   const filename = `${crypto.randomBytes(16).toString("hex")}${ext}`;

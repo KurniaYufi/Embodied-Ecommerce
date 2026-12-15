@@ -2,27 +2,17 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { toProductCard } from "@/lib/products";
 import { formatRupiah } from "@/lib/format";
-import HeroSlider, { type HeroSlide } from "@/components/HeroSlider";
+import { getSiteContent } from "@/lib/getSiteContent";
+import HeroSlider from "@/components/HeroSlider";
 import Marquee from "@/components/Marquee";
 import ProductImage from "@/components/ProductImage";
 import ShopProductCard from "@/components/ShopProductCard";
 import SectionHeading from "@/components/SectionHeading";
 import { ArrowRightIcon } from "@/components/Icons";
 
-const HERO_SLIDES: HeroSlide[] = [
-  { desktop: "/images/hero-letter-desktop.jpg", mobile: "/images/hero-letter-mobile.jpg", tone: "light" },
-  { desktop: "/images/hero-1-desktop.jpg", mobile: "/images/hero-1-mobile.jpg" },
-  { desktop: "/images/hero-3-desktop.jpg", mobile: "/images/hero-3-mobile.jpg" },
-  { desktop: "/images/hero-4-desktop.jpg", mobile: "/images/hero-4-mobile.jpg" },
-];
-
-const LOOKBOOK = [
-  { image: "/images/lookbook-3.jpg", caption: "Day to night · Fleur Lace Top" },
-  { image: "/images/lookbook-4.jpg", caption: "Slow mornings · The Eden Set" },
-];
-
 export default async function HomePage() {
-  const [featuredRaw, latestRaw] = await Promise.all([
+  const [content, featuredRaw, latestRaw] = await Promise.all([
+    getSiteContent(),
     prisma.product.findFirst({ where: { isBestseller: true, stock: { gt: 0 } }, orderBy: { id: "asc" } }),
     prisma.product.findMany({ orderBy: { createdAt: "desc" }, take: 4, include: { reviews: { select: { rating: true } } } }),
   ]);
@@ -39,9 +29,9 @@ export default async function HomePage() {
   return (
     <>
       {/* Hero */}
-      <HeroSlider slides={HERO_SLIDES}>
+      <HeroSlider slides={content.hero.slides}>
         <h1 className="sr-only">Embodied: Feel like yourself</h1>
-        <div className="container-wide flex min-h-[min(92svh,56rem)] flex-col justify-end pt-48 pb-20">
+        <div className="container-wide flex min-h-[min(92svh,56rem)] flex-col justify-end pt-48 pb-10">
           <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Link href="/collection" className="btn btn-on-dark group-data-[tone=on-paper]/hero:bg-ink group-data-[tone=on-paper]/hero:text-paper group-data-[tone=on-paper]/hero:hover:bg-ink-soft">
               Shop the Collection
@@ -72,9 +62,7 @@ export default async function HomePage() {
         )}
       </HeroSlider>
 
-      <Marquee
-        items={["modern · feminine · quietly elegant", "made to move with you", "day to night", "feels like yourself", "new arrival"]}
-      />
+      <Marquee items={content.ticker.items} />
 
       {/* Shop the pieces — full-bleed tiles */}
       {tiles.length > 0 && (
@@ -138,21 +126,23 @@ export default async function HomePage() {
       )}
 
       {/* Lookbook — editorial images with captions */}
-      <section id="lookbook" aria-labelledby="lookbook-heading" className="container-page scroll-mt-24 pt-20 lg:pt-28">
-        <SectionHeading id="lookbook-heading" title="The Lookbook" centered />
-        <div className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-12 sm:grid-cols-2 sm:gap-6">
-          {LOOKBOOK.map((look) => (
-            <figure key={look.image}>
-              <Link href="/collection" className="group block aspect-[4/5] overflow-hidden bg-sunken">
-                <div className="h-full w-full transition-transform duration-700 ease-out group-hover:scale-[1.03]">
-                  <ProductImage image={look.image} alt={look.caption} />
-                </div>
-              </Link>
-              <figcaption className="mt-4 text-center text-[13px] tracking-[0.08em] text-ink-soft">{look.caption}</figcaption>
-            </figure>
-          ))}
-        </div>
-      </section>
+      {content.lookbook.items.length > 0 && (
+        <section id="lookbook" aria-labelledby="lookbook-heading" className="container-page scroll-mt-24 pt-20 lg:pt-28">
+          <SectionHeading id="lookbook-heading" title="The Lookbook" centered />
+          <div className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-12 sm:grid-cols-2 sm:gap-6">
+            {content.lookbook.items.map((look) => (
+              <figure key={look.image}>
+                <Link href="/collection" className="group block aspect-[4/5] overflow-hidden bg-sunken">
+                  <div className="h-full w-full transition-transform duration-700 ease-out group-hover:scale-[1.03]">
+                    <ProductImage image={look.image} alt={look.caption} />
+                  </div>
+                </Link>
+                <figcaption className="mt-4 text-center text-[13px] tracking-[0.08em] text-ink-soft">{look.caption}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }

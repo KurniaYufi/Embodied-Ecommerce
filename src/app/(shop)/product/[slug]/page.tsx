@@ -18,7 +18,7 @@ const getProduct = cache((slug: string) =>
     where: { slug },
     include: {
       category: true,
-      sizes: { include: { size: true } },
+      sizes: { include: { size: true }, orderBy: { size: { sortOrder: "asc" } } },
       reviews: { select: { rating: true } },
     },
   })
@@ -35,23 +35,16 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await getProduct(slug);
   if (!product) notFound();
 
-  const [allSizes, relatedRaw] = await Promise.all([
-    prisma.size.findMany({ orderBy: { sortOrder: "asc" } }),
-    prisma.product.findMany({
-      where: { id: { not: product.id }, ...(product.categoryId ? { categoryId: product.categoryId } : {}) },
-      orderBy: [{ stock: "desc" }, { id: "desc" }],
-      take: 4,
-      include: { reviews: { select: { rating: true } } },
-    }),
-  ]);
+  const relatedRaw = await prisma.product.findMany({
+    where: { id: { not: product.id }, ...(product.categoryId ? { categoryId: product.categoryId } : {}) },
+    orderBy: [{ stock: "desc" }, { id: "desc" }],
+    take: 4,
+    include: { reviews: { select: { rating: true } } },
+  });
 
   const badge = productBadge(product);
-  const productSizeIds = new Set(product.sizes.map((ps) => ps.sizeId));
   // Products without linked sizes are one-size: no selector is shown and none is sent at checkout.
-  const sizeOptions =
-    productSizeIds.size === 0
-      ? []
-      : allSizes.map((s) => ({ id: s.id, label: s.label, available: productSizeIds.has(s.id) }));
+  const sizeOptions = product.sizes.map(({ size }) => ({ id: size.id, label: size.label, available: true }));
 
   const { averageRating, reviewsCount } = toProductCard(product);
   const soldOut = product.stock <= 0;
@@ -152,9 +145,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             sizes={sizeOptions}
             stock={product.stock}
             lowStockThreshold={LOW_STOCK}
-            sizeChart={
-              sizeChart.length > 0 ? <SizeChartTable rows={sizeChart} caption={`${product.name} measurements`} /> : undefined
-            }
+            sizeChart={sizeChart && <SizeChartTable chart={sizeChart} name={product.name} />}
           />
         </div>
       </div>

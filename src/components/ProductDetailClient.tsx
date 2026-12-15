@@ -163,13 +163,10 @@ export default function ProductDetailClient({
         </Accordion>
         <Accordion title="Size & Fit">
           {sizeChart && (
-            <div className="mb-4">
-              {sizeChart}
-              <p className="mt-2 text-[13px] text-muted">Garment measurements, taken flat.</p>
-            </div>
+            <div className="mb-4">{sizeChart}</div>
           )}
           <p className="text-[15px] leading-relaxed text-ink-soft">
-            Each piece comes in two sizes, S-M and M-L.{" "}
+            {hasSizes ? `Available in ${sizes.map((s) => s.label).join(", ")}.` : "This piece comes in one size."}{" "}
             <Link href="/help#sizing" className="link text-ink">
               See the size guide
             </Link>
@@ -178,10 +175,14 @@ export default function ProductDetailClient({
         </Accordion>
         <Accordion title="Shipping & Returns">
           <p className="text-[15px] leading-relaxed text-ink-soft">
-            We ship across Indonesia. If something isn&apos;t quite right with your order, contact us as soon as you receive it and keep the item
-            unworn with its tags attached.{" "}
-            <Link href="/help#shipping" className="link text-ink">
-              Read more
+            Orders are generally dispatched within 5 working days after payment. All purchases are final. Exchanges are only possible for damaged or
+            incorrect items, with an unboxing video. Read our{" "}
+            <Link href="/shipping-information" className="link text-ink">
+              Shipping Information
+            </Link>{" "}
+            and{" "}
+            <Link href="/returns-and-exchanges" className="link text-ink">
+              Returns and Exchanges
             </Link>
             .
           </p>
