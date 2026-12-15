@@ -14,7 +14,6 @@ import {
   LogoutIcon,
   MailIcon,
   MenuIcon,
-  PhotoIcon,
   ReceiptIcon,
   TagIcon,
   TruckIcon,
@@ -39,7 +38,6 @@ const GROUPS = [
   {
     label: "Store settings",
     items: [
-      { label: "Website", href: "/seller/website", icon: PhotoIcon },
       { label: "Shipping", href: "/seller/shipping", icon: TruckIcon },
       { label: "Payment methods", href: "/seller/payment-methods", icon: CardIcon },
     ],
