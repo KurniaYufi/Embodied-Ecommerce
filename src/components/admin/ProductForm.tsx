@@ -20,6 +20,7 @@ export type Product = {
   categoryName: string | null;
   description: string;
   price: number;
+  /** All sizes together. */
   stock: number;
   weight: number | null;
   gradient: string;
@@ -28,7 +29,7 @@ export type Product = {
   sizeChart: unknown;
   isBestseller: boolean;
   isNew: boolean;
-  sizes: string[];
+  sizes: { label: string; stock: number }[];
 };
 
 export type Category = { id: number; name: string };
@@ -60,7 +61,7 @@ export default function ProductForm({
     categoryId: editing?.categoryId ? String(editing.categoryId) : "",
     description: editing?.description ?? "",
     price: editing ? String(editing.price) : "",
-    stock: editing ? String(editing.stock) : "",
+    stock: editing && editing.sizes.length === 0 ? String(editing.stock) : "",
     weight: editing?.weight ? String(editing.weight) : "",
     gradient: editing?.gradient ?? Object.keys(GRADIENTS)[0],
     isBestseller: editing?.isBestseller ?? false,
@@ -69,7 +70,10 @@ export default function ProductForm({
   const [photos, setPhotos] = useState<string[]>(editing?.photos ?? []);
   const [uploading, setUploading] = useState(0);
   const [sizeOptions, setSizeOptions] = useState(allSizes);
-  const [sizes, setSizes] = useState<string[]>(editing?.sizes ?? []);
+  const [sizes, setSizes] = useState<string[]>(editing?.sizes.map((size) => size.label) ?? []);
+  const [sizeStock, setSizeStock] = useState<Record<string, string>>(() =>
+    Object.fromEntries(editing?.sizes.map((size) => [size.label, String(size.stock)]) ?? []),
+  );
   const [newSize, setNewSize] = useState("");
   const [chart, setChart] = useState(() => chartToDraft(editing?.sizeChart));
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +104,9 @@ export default function ProductForm({
     setNewSize("");
   };
 
+  /** Null = not changed here, so the server keeps the number it has after the latest orders. */
+  const changedStock = (value: string, before: number | undefined) => (value === "" || value === String(before) ? null : Number(value));
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (pending) return;
@@ -124,10 +131,13 @@ export default function ProductForm({
         isNew: form.isNew,
         categoryId: form.categoryId ? Number(form.categoryId) : null,
         price: Number(form.price),
-        stock: editing && form.stock === String(editing.stock) ? null : Number(form.stock),
+        stock: changedStock(form.stock, editing?.sizes.length === 0 ? editing.stock : undefined),
         weight: form.weight ? Number(form.weight) : null,
         photos,
-        sizes,
+        sizes: sizes.map((label) => ({
+          label,
+          stock: changedStock(sizeStock[label] ?? "", editing?.sizes.find((size) => size.label === label)?.stock),
+        })),
         sizeChart: built.chart,
       });
       if (!result.success) {
@@ -201,20 +211,13 @@ export default function ProductForm({
         </div>
       </Section>
 
-      <Section title="Price and stock">
+      <Section title="Price and weight">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="product-price" className="label">
               Price
             </label>
             <NumberField id="product-price" required prefix="Rp" value={form.price} onValueChange={(price) => set({ price })} />
-          </div>
-          <div>
-            <label htmlFor="product-stock" className="label">
-              How many do you have?
-            </label>
-            <NumberField id="product-stock" required suffix="pcs" maxDigits={6} value={form.stock} onValueChange={(stock) => set({ stock })} />
-            <p className="field-hint">All sizes together. Goes down with each order, and back up if the order is cancelled.</p>
           </div>
           <div>
             <label htmlFor="product-weight" className="label">
@@ -233,7 +236,7 @@ export default function ProductForm({
         </div>
       </Section>
 
-      <Section title="Sizes you sell">
+      <Section title="Sizes and stock">
         <div className="flex flex-wrap gap-2">
           {sizeOptions.map((size) => (
             <label
@@ -270,6 +273,41 @@ export default function ProductForm({
           </button>
         </div>
         <p className="field-hint">Choose nothing if the product comes in one size.</p>
+        <div>
+          <p className="label">How many do you have?</p>
+          {sizes.length === 0 ? (
+            <div className="max-w-xs">
+              <NumberField
+                id="product-stock"
+                aria-label="How many do you have?"
+                required
+                suffix="pcs"
+                maxDigits={6}
+                value={form.stock}
+                onValueChange={(stock) => set({ stock })}
+              />
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {chartSizes.map((size) => (
+                <div key={size}>
+                  <label htmlFor={`stock-${size}`} className="mb-1 block text-[13px] text-muted">
+                    Size {size}
+                  </label>
+                  <NumberField
+                    id={`stock-${size}`}
+                    required
+                    suffix="pcs"
+                    maxDigits={6}
+                    value={sizeStock[size] ?? ""}
+                    onValueChange={(value) => setSizeStock((all) => ({ ...all, [size]: value }))}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="field-hint">Goes down with each order, and back up if the order is cancelled. Enter 0 if it&apos;s sold out.</p>
+        </div>
       </Section>
 
       <Section title="Size chart (optional)">

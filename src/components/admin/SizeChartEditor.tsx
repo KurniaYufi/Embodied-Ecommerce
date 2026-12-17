@@ -6,6 +6,7 @@ import { CHART_FIELDS, type ChartDraft, type ChartField } from "@/lib/productFor
 const LABELS: Record<ChartField, string> = {
   bust: "Bust",
   waist: "Waist",
+  waistMin: "Smallest waist",
   hip: "Hip",
   length: "Length",
   lengthMin: "Shortest length",
@@ -26,7 +27,8 @@ export default function SizeChartEditor({ draft, sizes, onChange }: Props) {
   return (
     <div className="space-y-5">
       <p className="text-sm text-muted">
-        In cm. Leave a box empty if it doesn&apos;t apply. Fill in the shortest length only when the hem is uneven.
+        In cm. Leave a box empty if it doesn&apos;t apply. Fill in the smallest waist only when the waist is elastic, and the
+        shortest length only when the hem is uneven.
       </p>
 
       <fieldset>
@@ -75,7 +77,7 @@ export default function SizeChartEditor({ draft, sizes, onChange }: Props) {
             {sizes.map((size) => (
               <div key={size}>
                 <p className="mb-2 text-sm font-medium">Size {size}</p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {CHART_FIELDS.map((field) => (
                     <label key={field} className="flex flex-col justify-end">
                       <span className="mb-1 block text-[13px] text-muted">{LABELS[field]}</span>

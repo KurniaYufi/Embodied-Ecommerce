@@ -14,8 +14,10 @@ import { AdminBadge, DeleteDialog, EmptyState, PageHeader, SearchBox } from "./u
 
 const LOW_STOCK = 3;
 
-function StockBadge({ stock }: { stock: number }) {
+function StockBadge({ product: { stock, sizes } }: { product: Product }) {
   if (stock <= 0) return <AdminBadge tone="badge-danger">Out of stock</AdminBadge>;
+  const soldOut = sizes.filter((size) => size.stock <= 0).map((size) => size.label);
+  if (soldOut.length > 0) return <AdminBadge tone="badge-warning">{soldOut.join(", ")} sold out</AdminBadge>;
   if (stock <= LOW_STOCK) return <AdminBadge tone="badge-warning">Only {stock} left</AdminBadge>;
   return <AdminBadge tone="badge-success">{stock} in stock</AdminBadge>;
 }
@@ -76,14 +78,14 @@ export default function ProductsManager({
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{product.name}</p>
                     <p className="truncate text-[13px] text-muted">
-                      {[product.categoryName ?? "No category", product.sizes.join(", "), product.isNew && "New", product.isBestseller && "Bestseller"]
+                      {[product.categoryName ?? "No category", product.sizes.map((size) => `${size.label}: ${size.stock}`).join(", "), product.isNew && "New", product.isBestseller && "Bestseller"]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
                   </div>
                   <p className="text-sm tabular-nums">{formatRupiah(product.price)}</p>
                   <div>
-                    <StockBadge stock={product.stock} />
+                    <StockBadge product={product} />
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-col sm:flex-row">

@@ -4,6 +4,8 @@ export type SizeChartRow = {
   size: string;
   bust?: number;
   waist?: number;
+  /** Elastic waist: the relaxed size; `waist` is then the stretched one. */
+  waistMin?: number;
   hip?: number;
   length?: number;
   /** Shortest point of an uneven hem; `length` is then the longest one. */
@@ -30,7 +32,7 @@ export function parseSizeChart(value: unknown): SizeChart | null {
       row !== null &&
       typeof row.size === "string" &&
       (row.part === undefined || typeof row.part === "string") &&
-      [...MEASURES, "lengthMin"].every((key) => isOptionalNumber(row[key])) &&
+      [...MEASURES, "waistMin", "lengthMin"].every((key) => isOptionalNumber(row[key])) &&
       MEASURES.some((key) => typeof row[key] === "number"),
   );
   if (rows.length === 0) return null;

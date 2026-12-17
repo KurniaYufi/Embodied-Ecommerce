@@ -10,7 +10,7 @@ import QuantityStepper from "./QuantityStepper";
 import WishlistButton from "./WishlistButton";
 import { ChevronDownIcon } from "./Icons";
 
-type SizeOption = { id: number; label: string; available: boolean };
+type SizeOption = { id: number; label: string; stock: number };
 
 type Props = {
   productId: number;
@@ -21,6 +21,7 @@ type Props = {
   image: string | null;
   description: string;
   sizes: SizeOption[];
+  /** All sizes together. */
   stock: number;
   lowStockThreshold: number;
   /** Rendered size chart for this product, if it has one. */
@@ -36,7 +37,7 @@ export default function ProductDetailClient({
   image,
   description,
   sizes,
-  stock,
+  stock: totalStock,
   lowStockThreshold,
   sizeChart,
 }: Props) {
@@ -44,15 +45,18 @@ export default function ProductDetailClient({
   const { show } = useToast();
   const sizeErrorId = useId();
 
-  const availableSizes = sizes.filter((s) => s.available);
+  const availableSizes = sizes.filter((s) => s.stock > 0);
   const hasSizes = sizes.length > 0;
   const [selectedSize, setSelectedSize] = useState<string | null>(availableSizes.length === 1 ? availableSizes[0].label : null);
   const [qty, setQty] = useState(1);
   const [sizeError, setSizeError] = useState(false);
 
-  const soldOut = stock <= 0 || (hasSizes && availableSizes.length === 0);
-  // Stock is tracked per product, so count every size of this product already in the bag.
-  const inBag = items.filter((i) => i.id === productId).reduce((sum, i) => sum + i.qty, 0);
+  const soldOut = hasSizes ? availableSizes.length === 0 : totalStock <= 0;
+  // Every size has its own stock. Until one is chosen, the numbers are about the product as a whole.
+  const stock = sizes.find((s) => s.label === selectedSize)?.stock ?? totalStock;
+  const inBag = items
+    .filter((i) => i.id === productId && (!selectedSize || i.size === selectedSize))
+    .reduce((sum, i) => sum + i.qty, 0);
   const remaining = Math.max(0, Math.min(stock - inBag, MAX_QTY_PER_LINE));
   const maxQty = Math.max(1, remaining);
 
@@ -63,7 +67,7 @@ export default function ProductDetailClient({
       return;
     }
     if (remaining <= 0) {
-      show(`You already have all available stock of ${name} in your bag.`, { tone: "error" });
+      show(`You already have all available stock of ${name}${selectedSize ? ` in size ${selectedSize}` : ""} in your bag.`, { tone: "error" });
       return;
     }
     const { added, limitedBy } = addToCart(
@@ -73,7 +77,7 @@ export default function ProductDetailClient({
     if (added === 0 || limitedBy) {
       show(
         limitedBy === "stock"
-          ? `Only ${stock} in stock. Your bag has the maximum available.`
+          ? `Only ${stock} in stock${selectedSize ? ` in size ${selectedSize}` : ""}. Your bag has the maximum available.`
           : `You can add up to ${MAX_QTY_PER_LINE} of each item.`,
         { tone: added === 0 ? "error" : "default" }
       );
@@ -87,7 +91,7 @@ export default function ProductDetailClient({
 
       <p className={`mt-3 flex items-center gap-2 text-[13px] ${soldOut ? "text-danger" : stock <= lowStockThreshold ? "text-warning" : "text-success"}`}>
         <span aria-hidden className="h-2 w-2 rounded-full bg-current" />
-        {soldOut ? "Sold out" : stock <= lowStockThreshold ? `Low stock, only ${stock} left` : "In stock, ready to ship"}
+        {soldOut ? "Sold out" : stock <= lowStockThreshold ? `Low stock, only ${stock} left${selectedSize ? ` in size ${selectedSize}` : ""}` : "In stock, ready to ship"}
       </p>
 
       {hasSizes && (
@@ -110,20 +114,22 @@ export default function ProductDetailClient({
           >
             {sizes.map((size) => {
               const selected = selectedSize === size.label;
+              const available = size.stock > 0;
               return (
                 <button
                   key={size.id}
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  aria-label={size.available ? `Size ${size.label}` : `Size ${size.label}, unavailable`}
-                  disabled={!size.available || stock <= 0}
+                  aria-label={available ? `Size ${size.label}` : `Size ${size.label}, sold out`}
+                  title={available ? undefined : "Sold out"}
+                  disabled={!available}
                   onClick={() => {
                     setSelectedSize(size.label);
                     setSizeError(false);
                   }}
                   className={`h-12 min-w-14 border px-4 text-sm transition-colors ${
-                    !size.available || stock <= 0
+                    !available
                       ? "cursor-not-allowed border-line text-subtle line-through"
                       : selected
                         ? "border-ink bg-ink text-paper"

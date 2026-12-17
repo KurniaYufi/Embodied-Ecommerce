@@ -5,12 +5,14 @@ const LABELS = { bust: "Bust", waist: "Waist", hip: "Hip", length: "Length" };
 function cell(row: SizeChartRow, measure: (typeof MEASURES)[number]) {
   const value = row[measure];
   if (value === undefined) return "-";
-  return measure === "length" && row.lengthMin !== undefined ? `${row.lengthMin} to ${value} cm` : `${value} cm`;
+  const from = measure === "length" ? row.lengthMin : measure === "waist" ? row.waistMin : undefined;
+  return from === undefined ? `${value} cm` : `${from} to ${value} cm`;
 }
 
 /** Size chart with one table per piece, so a set shows its top and skirt separately. */
 export default function SizeChartTable({ chart, name }: { chart: SizeChart; name: string }) {
   const parts = [...new Set(chart.rows.map((row) => row.part))];
+  const elastic = chart.rows.some((row) => row.waistMin !== undefined);
   const unevenHem = chart.rows.some((row) => row.lengthMin !== undefined);
 
   return (
@@ -61,6 +63,7 @@ export default function SizeChartTable({ chart, name }: { chart: SizeChart; name
         {chart.basis === "around"
           ? "Garment measurements. Width is measured all the way around."
           : "Garment measurements, taken flat."}
+        {elastic && " The waist is elastic, so it stretches from the smaller to the larger number."}
         {unevenHem && " The hem is uneven, so length runs from the shortest to the longest point."}
       </p>
     </div>

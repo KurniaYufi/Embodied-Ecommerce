@@ -17,7 +17,7 @@ export function sortSizeLabels(labels: string[]): string[] {
   return [...labels].sort((a, b) => rank(a) - rank(b));
 }
 
-export const CHART_FIELDS = ["bust", "waist", "hip", "length", "lengthMin"] as const;
+export const CHART_FIELDS = ["bust", "waist", "waistMin", "hip", "length", "lengthMin"] as const;
 export type ChartField = (typeof CHART_FIELDS)[number];
 
 /** The size chart while it is being edited: text as typed, per size label. */
@@ -61,6 +61,9 @@ export function draftToChart(draft: ChartDraft, sizes: string[]): { chart: SizeC
         const value = Number(text);
         if (!Number.isFinite(value) || value <= 0 || value > 300) return { error: `“${text}” in the size chart is not a valid number of cm.` };
         row[field] = value;
+      }
+      if (row.waistMin !== undefined && (row.waist === undefined || row.waistMin >= row.waist)) {
+        return { error: "In the size chart, the smallest waist must be smaller than the waist." };
       }
       if (row.lengthMin !== undefined && (row.length === undefined || row.lengthMin >= row.length)) {
         return { error: "In the size chart, the shortest length must be smaller than the length." };

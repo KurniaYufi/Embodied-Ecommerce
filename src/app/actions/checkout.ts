@@ -100,10 +100,11 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
   });
   const byId = new Map(products.map((p) => [p.id, p]));
 
-  // Total quantity requested per product across sizes, for the stock check.
-  const requestedPerProduct = new Map<number, number>();
+  // Total quantity requested per product and size, for the stock check.
+  const requested = new Map<string, number>();
   for (const item of items) {
-    if (item.id !== null) requestedPerProduct.set(item.id, (requestedPerProduct.get(item.id) ?? 0) + item.qty);
+    const key = cartLineKey(item.id, item.size);
+    requested.set(key, (requested.get(key) ?? 0) + item.qty);
   }
 
   const itemErrors: Record<string, string> = {};
@@ -141,13 +142,13 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
       continue;
     }
 
-    const requested = requestedPerProduct.get(product.id) ?? item.qty;
-    if (product.stock <= 0) {
+    const stock = product.sizes.find((ps) => ps.size.label === item.size)?.stock ?? product.stock;
+    if (stock <= 0) {
       itemErrors[key] = "Sold out.";
       continue;
     }
-    if (requested > product.stock) {
-      itemErrors[key] = `Only ${product.stock} left in stock.`;
+    if ((requested.get(key) ?? item.qty) > stock) {
+      itemErrors[key] = `Only ${stock} left in stock.`;
       continue;
     }
 
@@ -186,12 +187,11 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
   }
 
   const session = await auth();
-  let soldOutId: number | null = null;
+  let soldOut: { productId: number; size: string | null } | null = null;
   const order = await prisma
     .$transaction(async (tx) => {
-      const lines = [...requestedPerProduct].map(([productId, quantity]) => ({ productId, quantity }));
-      soldOutId = await takeStock(tx, lines);
-      if (soldOutId !== null) throw new Error("Sold out during checkout");
+      soldOut = await takeStock(tx, lineItems);
+      if (soldOut) throw new Error("Sold out during checkout");
       return tx.order.create({
         data: {
           userId: session?.user ? Number(session.user.id) : null,
@@ -211,7 +211,7 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
       });
     })
     .catch((error) => {
-      if (soldOutId === null) throw error;
+      if (!soldOut) throw error;
       return null;
     });
   if (!order) {
@@ -221,7 +221,9 @@ export async function submitCheckout(input: unknown): Promise<CheckoutResult> {
       success: false,
       error: "Some items in your bag need attention before you can continue.",
       itemErrors: Object.fromEntries(
-        items.filter((item) => item.id === soldOutId).map((item) => [cartLineKey(item.id, item.size), message]),
+        lineItems
+          .filter((line) => line.productId === soldOut?.productId && line.size === soldOut.size)
+          .map((line) => [cartLineKey(line.productId, line.size), message]),
       ),
     };
   }
@@ -245,7 +247,7 @@ export async function getCartProducts(ids: number[]) {
       stock: true,
       image: true,
       gradient: true,
-      sizes: { select: { size: { select: { label: true } } } },
+      sizes: { select: { stock: true, size: { select: { label: true } } } },
     },
   });
   return products.map((p) => ({
@@ -256,6 +258,6 @@ export async function getCartProducts(ids: number[]) {
     stock: p.stock,
     image: p.image,
     gradient: p.gradient,
-    sizes: p.sizes.map((s) => s.size.label),
+    sizes: p.sizes.map((s) => ({ label: s.size.label, stock: s.stock })),
   }));
 }

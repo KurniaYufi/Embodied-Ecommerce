@@ -16,8 +16,8 @@ export default async function AboutPage() {
       <PageHero title="About Us" desktop={about.headerDesktop} mobile={about.headerMobile} />
 
       <div className="container-page max-w-3xl py-16 text-center lg:py-24">
-        <p className="font-serif text-2xl leading-snug sm:text-3xl">{about.intro}</p>
-        <div className="mt-10 space-y-6 text-[15px] leading-relaxed text-ink-soft sm:text-base sm:leading-relaxed">
+        <div className="space-y-6 text-[15px] leading-relaxed text-ink-soft sm:text-base sm:leading-relaxed">
+          <p>{about.intro}</p>
           {toParagraphs(about.story).map((paragraph, i) => (
             <p key={i}>{paragraph}</p>
           ))}

@@ -42,7 +42,7 @@ export default async function SellerProductsPage({
         sizeChart: p.sizeChart,
         isBestseller: p.isBestseller,
         isNew: p.isNew,
-        sizes: p.sizes.map((s) => s.size.label),
+        sizes: p.sizes.map((s) => ({ label: s.size.label, stock: s.stock })),
       }))}
       categories={categories}
       sizes={sizes.map((s) => s.label)}

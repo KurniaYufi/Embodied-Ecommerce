@@ -13,7 +13,7 @@ export type CartItem = {
   image: string | null;
   size: string | null;
   qty: number;
-  /** Last known stock, refreshed from the server; the checkout action is the real authority. */
+  /** Last known stock of this size, refreshed from the server; the checkout action is the real authority. */
   stock?: number;
 };
 
@@ -50,7 +50,7 @@ export type FreshProduct = {
   stock: number;
   image: string | null;
   gradient: string;
-  sizes: string[];
+  sizes: { label: string; stock: number }[];
 };
 
 type AddResult = { added: number; limitedBy: "stock" | "max" | null };
@@ -138,7 +138,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         priceValue: p.price,
         image: p.image,
         gradient: p.gradient,
-        stock: p.stock,
+        // A size that is no longer sold counts as sold out.
+        stock: p.sizes.length > 0 ? (p.sizes.find((s) => s.label === item.size)?.stock ?? 0) : p.stock,
       };
       if (
         updated.priceValue !== item.priceValue ||

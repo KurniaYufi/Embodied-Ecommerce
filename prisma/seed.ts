@@ -77,7 +77,13 @@ async function main() {
         "Ivory wide-leg trousers with a fluid, satin-like drape, finished with a deep scalloped black lace hem. They sit at the waist and fall straight to the floor, made to pair with the Fleur Lace Top.",
       price: 500000,
       photos: 4,
-      sizeChart: undefined,
+      sizeChart: {
+        basis: "around",
+        rows: [
+          { size: "S-M", waist: 80, waistMin: 70, hip: 100, length: 98 },
+          { size: "M-L", waist: 86, waistMin: 76, hip: 106, length: 100 },
+        ],
+      },
     },
     {
       slug: "fleur-lace-top",
@@ -103,14 +109,16 @@ async function main() {
       images: Array.from({ length: photos - 1 }, (_, i) => `${dir}/${String(i + 2).padStart(2, "0")}.jpg`),
       ...(sizeChart ? { sizeChart } : {}),
     };
-    // Stock and the cover photo are only set on create, so admin edits survive a re-seed.
+    // Sizes, stock and the cover photo are only set on create, so admin edits survive a re-seed.
+    const exists = (await prisma.product.count({ where: { slug: p.slug } })) > 0;
     const product = await prisma.product.upsert({
       where: { slug: p.slug },
       update: data,
-      create: { ...data, stock: 10, image: `${dir}/01.jpg` },
+      create: { ...data, stock: allSizes.length * 5, image: `${dir}/01.jpg` },
     });
-    await prisma.productSize.deleteMany({ where: { productId: product.id } });
-    await prisma.productSize.createMany({ data: allSizes.map((s) => ({ productId: product.id, sizeId: s.id })) });
+    if (!exists) {
+      await prisma.productSize.createMany({ data: allSizes.map((s) => ({ productId: product.id, sizeId: s.id, stock: 5 })) });
+    }
   }
 
   // Payment methods

@@ -44,7 +44,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   const badge = productBadge(product);
   // Products without linked sizes are one-size: no selector is shown and none is sent at checkout.
-  const sizeOptions = product.sizes.map(({ size }) => ({ id: size.id, label: size.label, available: true }));
+  const sizeOptions = product.sizes.map(({ size, stock }) => ({ id: size.id, label: size.label, stock }));
 
   const { averageRating, reviewsCount } = toProductCard(product);
   const soldOut = product.stock <= 0;

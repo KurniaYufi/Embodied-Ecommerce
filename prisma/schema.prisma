@@ -84,6 +84,7 @@ model Product {
   description  String
   price        Int
   gradient     String
+  /// For products with sizes this is always the sum of the stock per size.
   stock        Int      @default(0)
   /// Packed weight in grams, used for courier rates. Empty = use the shop default.
   weight       Int?
@@ -109,6 +110,7 @@ model ProductSize {
   id        Int @id @default(autoincrement())
   productId Int @map("product_id")
   sizeId    Int @map("size_id")
+  stock     Int @default(0)
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   size    Size    @relation(fields: [sizeId], references: [id], onDelete: Cascade)
